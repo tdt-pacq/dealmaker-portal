@@ -8,6 +8,7 @@ import {
   fetchDiscoveryRecent,
   fetchCurrentUser,
 } from '../../api';
+import { useSession } from '../../session';
 
 function fmt(dateStr) {
   if (!dateStr) return '—';
@@ -25,6 +26,7 @@ const emptyForm = {
 };
 
 export default function EngagementsList() {
+  const { readOnly } = useSession();
   const navigate = useNavigate();
   const [proposals, setProposals] = useState([]);
   const [deals, setDeals] = useState([]);
@@ -64,6 +66,7 @@ export default function EngagementsList() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (readOnly) return;
     setCreating(true);
     setError('');
     try {
@@ -99,6 +102,7 @@ export default function EngagementsList() {
   };
 
   const handleDelete = async (id) => {
+    if (readOnly) return;
     try {
       await deleteProposal(id);
       setDeleteConfirm(null);
@@ -121,7 +125,7 @@ export default function EngagementsList() {
 
       {error && <div className="alert alert-error" style={{ marginBottom: 16 }}>{error}</div>}
 
-      <div className="card" style={{ marginBottom: 20 }}>
+      {!readOnly && <div className="card" style={{ marginBottom: 20 }}>
         <div className="card-header">
           <span className="card-title">New proposal</span>
           <span style={{ fontSize: 11, color: '#57534e' }}>Creates an unguessable private URL</span>
@@ -180,7 +184,7 @@ export default function EngagementsList() {
             </button>
           </div>
         </form>
-      </div>
+      </div>}
 
       <div className="card">
         <div className="card-header">
@@ -237,14 +241,14 @@ export default function EngagementsList() {
                         <button className="btn-ghost btn-sm" onClick={() => copyUrl(p.share_token, p.id)}>
                           {copiedId === p.id ? 'Copied' : 'Copy URL'}
                         </button>
-                        {deleteConfirm === p.id ? (
+                        {!readOnly && (deleteConfirm === p.id ? (
                           <>
                             <button className="btn-danger btn-sm" onClick={() => handleDelete(p.id)}>Confirm</button>
                             <button className="btn-ghost btn-sm" onClick={() => setDeleteConfirm(null)}>Cancel</button>
                           </>
                         ) : (
                           <button className="btn-ghost btn-sm" onClick={() => setDeleteConfirm(p.id)}>Delete</button>
-                        )}
+                        ))}
                       </div>
                     </td>
                   </tr>

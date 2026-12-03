@@ -6,6 +6,7 @@ import {
   extractStoredInterview,
   fetchDealDocumentObjectUrl,
 } from '../api';
+import { useSession } from '../session';
 
 // Human-readable labels for field names shown in the results preview
 const FIELD_LABELS = {
@@ -133,7 +134,7 @@ function SectionError({ message }) {
 }
 
 function DropZone({
-  section, doc, busy, error, accept, multiple, emptyIcon, emptyTitle, emptySub, onUpload, onRemove, children,
+  section, doc, busy, error, accept, multiple, emptyIcon, emptyTitle, emptySub, onUpload, onRemove, locked, children,
 }) {
   const inputRef = useRef(null);
   const [drag, setDrag] = useState(false);
@@ -149,9 +150,10 @@ function DropZone({
         onDrop={e => {
           e.preventDefault();
           setDrag(false);
-          if (!busy) onUpload(e.dataTransfer.files);
+          if (locked || busy) return;
+          onUpload(e.dataTransfer.files);
         }}
-        onClick={() => { if (!doc && !busy) openPicker(); }}
+        onClick={() => { if (!locked && !doc && !busy) openPicker(); }}
       >
         <input
           ref={inputRef}
@@ -172,10 +174,12 @@ function DropZone({
             <div style={{ fontSize: 22, marginBottom: 4 }}>✅</div>
             <div className="doc-file-name">{doc.filename}</div>
             <div className="doc-file-meta">{fileMeta(doc)}</div>
-            <div className="doc-file-actions">
-              <button type="button" onClick={e => { e.stopPropagation(); openPicker(); }}>Replace</button>
-              <button type="button" onClick={e => { e.stopPropagation(); onRemove(doc); }}>Remove</button>
-            </div>
+            {!locked && (
+              <div className="doc-file-actions">
+                <button type="button" onClick={e => { e.stopPropagation(); openPicker(); }}>Replace</button>
+                <button type="button" onClick={e => { e.stopPropagation(); onRemove(doc); }}>Remove</button>
+              </div>
+            )}
           </>
         ) : (
           <>
@@ -191,6 +195,7 @@ function DropZone({
 }
 
 export default function DocumentExtractor({ deal, currentInterviewData, onApply }) {
+  const { readOnly } = useSession();
   const [open, setOpen] = useState(true);
   const [docs, setDocs] = useState([]);
   const [previews, setPreviews] = useState({});
@@ -241,6 +246,7 @@ export default function DocumentExtractor({ deal, currentInterviewData, onApply 
   }, [refresh]);
 
   const uploadFiles = async (kind, fileList) => {
+    if (readOnly) return;
     const files = [...(fileList || [])].filter(Boolean);
     if (!files.length) return;
     setSectionError(prev => ({ ...prev, [kind]: '' }));
@@ -260,6 +266,7 @@ export default function DocumentExtractor({ deal, currentInterviewData, onApply 
   };
 
   const removeDoc = async (doc) => {
+    if (readOnly) return;
     setSectionError(prev => ({ ...prev, [doc.kind]: '' }));
     setBusy(prev => ({ ...prev, [doc.kind]: true }));
     try {
@@ -280,6 +287,7 @@ export default function DocumentExtractor({ deal, currentInterviewData, onApply 
   const canExtract = mode === 'upload' ? !!(interviewDoc && interviewDoc.text_chars > 0) : pastedText.trim().length > 20;
 
   const handleExtract = async () => {
+    if (readOnly) return;
     setExtracting(true);
     setError('');
     setResult(null);
@@ -311,6 +319,7 @@ export default function DocumentExtractor({ deal, currentInterviewData, onApply 
   };
 
   const handleApply = async () => {
+    if (readOnly) return;
     if (!result) return;
     setApplying(true);
     setApplyMsg('');
@@ -364,6 +373,7 @@ export default function DocumentExtractor({ deal, currentInterviewData, onApply 
           emptySub={section.sub}
           onUpload={files => uploadFiles(section.kind, files)}
           onRemove={removeDoc}
+          locked={readOnly}
         />
         {section.hint && <div className="doc-hint">{section.hint}</div>}
       </div>
@@ -404,7 +414,7 @@ export default function DocumentExtractor({ deal, currentInterviewData, onApply 
               <label className="doc-section-label">
                 Interview Doc <span className="req">*</span>
               </label>
-              <div style={{ display: 'flex', marginBottom: 10, borderRadius: 6, overflow: 'hidden', border: '1px solid #e4dcd2', width: 'fit-content' }}>
+              {!readOnly && <div style={{ display: 'flex', marginBottom: 10, borderRadius: 6, overflow: 'hidden', border: '1px solid #e4dcd2', width: 'fit-content' }}>
                 {[['upload', 'Upload File'], ['paste', 'Paste Text']].map(([m, label]) => (
                   <button
                     key={m}
@@ -417,8 +427,8 @@ export default function DocumentExtractor({ deal, currentInterviewData, onApply 
                     }}
                   >{label}</button>
                 ))}
-              </div>
-              {mode === 'upload' ? (
+              </div>}
+              {readOnly || mode === 'upload' ? (
                 <DropZone
                   section="interview"
                   doc={interviewDoc}
@@ -430,6 +440,7 @@ export default function DocumentExtractor({ deal, currentInterviewData, onApply 
                   emptySub="PDF, .docx, or .txt"
                   onUpload={files => uploadFiles('interview', files)}
                   onRemove={removeDoc}
+          locked={readOnly}
                 />
               ) : (
                 <textarea
@@ -453,11 +464,13 @@ export default function DocumentExtractor({ deal, currentInterviewData, onApply 
                   background: 'rgba(220,38,38,0.08)', color: '#dc2626', borderLeft: '3px solid #ef4444',
                 }}>{error}</div>
               )}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
-                <button className="btn-primary" type="button" onClick={handleExtract} disabled={!canExtract || extracting}>
-                  {extracting ? <><span className="spinner" />Analyzing…</> : 'Extract Fields'}
-                </button>
-              </div>
+              {!readOnly && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+                  <button className="btn-primary" type="button" onClick={handleExtract} disabled={!canExtract || extracting}>
+                    {extracting ? <><span className="spinner" />Analyzing…</> : 'Extract Fields'}
+                  </button>
+                </div>
+              )}
             </div>
             {pdfZone(PDF_SECTIONS[0])}
             {pdfZone(PDF_SECTIONS[1])}
@@ -547,7 +560,7 @@ export default function DocumentExtractor({ deal, currentInterviewData, onApply 
                 }}>{applyMsg}</div>
               )}
               <button
-                className="btn-primary"
+                className="btn-primary write-control"
                 type="button"
                 onClick={handleApply}
                 disabled={applying || deselected.size === result.field_count}
@@ -619,6 +632,7 @@ export default function DocumentExtractor({ deal, currentInterviewData, onApply 
                 emptySub="JPG, PNG, WEBP"
                 onUpload={files => uploadFiles('advisor_photo', files)}
                 onRemove={removeDoc}
+          locked={readOnly}
               />
               {advisorDoc && previews[advisorDoc.id] && (
                 <div style={{ marginTop: 8 }}>

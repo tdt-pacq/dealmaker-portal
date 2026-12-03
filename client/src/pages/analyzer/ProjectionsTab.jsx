@@ -259,7 +259,7 @@ function SellerSheet({ state, base, view, rows, edited, impacts }) {
   );
 }
 
-export default function ProjectionsTab({ state, set, onSave }) {
+export default function ProjectionsTab({ state, set, onSave, readOnly = false }) {
   const view = useMemo(() => normalizeProjections(state.projections), [state.projections]);
   const base = useMemo(() => projectionBaseline(state), [state]);
   const edited = isScenarioEdited(view);
@@ -313,6 +313,7 @@ export default function ProjectionsTab({ state, set, onSave }) {
   };
 
   const saveScenario = () => {
+    if (readOnly) return;
     set(prev => {
       const current = normalizeProjections(prev.projections);
       return {
@@ -343,7 +344,7 @@ export default function ProjectionsTab({ state, set, onSave }) {
             <p className="proj-sub">Show the seller how specific operating tweaks could change SDE and value over the next three years, starting from the deal&apos;s most recent year.</p>
           </div>
           <div className="proj-actions">
-            <button type="button" className="btn-dark" data-testid="proj-save" onClick={saveScenario}>Save scenario</button>
+            {!readOnly && <button type="button" className="btn-dark" data-testid="proj-save" onClick={saveScenario}>Save scenario</button>}
             <button type="button" className="btn-ghost" data-testid="proj-compare" disabled={!base} onClick={() => setCompareOpen(true)}>Compare</button>
             <button type="button" className="btn-primary" data-testid="proj-export" disabled={!base} onClick={() => window.print()}>Export seller PDF</button>
             {note ? <p className="proj-save-note" role="status">{note}</p> : null}

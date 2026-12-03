@@ -8,16 +8,17 @@ import {
 } from '../api';
 import MarketingConfirm from './marketing/MarketingConfirm';
 import EditRequestBox from './marketing/EditRequestBox';
+import { useSession } from '../session';
 
 const PIPELINE_STAGES = ['draft', 'active', 'under_contract', 'closed'];
 const STAGE_LABELS = { draft: 'Draft', active: 'Active', under_contract: 'Under Contract', closed: 'Closed' };
 
-function PipelineBar({ status, dealId, onUpdate }) {
+function PipelineBar({ status, dealId, onUpdate, readOnly = false }) {
   const [saving, setSaving] = useState(false);
   const isWithdrawn = status === 'withdrawn';
 
   const handleStageClick = async (stage) => {
-    if (stage === status || saving) return;
+    if (readOnly || stage === status || saving) return;
     setSaving(true);
     try {
       await updateDeal(dealId, { status: stage });
@@ -34,9 +35,11 @@ function PipelineBar({ status, dealId, onUpdate }) {
       {isWithdrawn ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%' }}>
           <span style={{ fontSize: 13, color: '#dc2626', fontWeight: 600 }}>⊗ Withdrawn</span>
-          <button className="btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={() => handleStageClick('draft')}>
-            Reactivate as Draft
-          </button>
+          {!readOnly && (
+            <button className="btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={() => handleStageClick('draft')}>
+              Reactivate as Draft
+            </button>
+          )}
         </div>
       ) : (
         <div style={{ display: 'flex', alignItems: 'center', width: '100%', gap: 0, minWidth: 480 }}>
@@ -47,7 +50,7 @@ function PipelineBar({ status, dealId, onUpdate }) {
               <React.Fragment key={stage}>
                 <button
                   onClick={() => handleStageClick(stage)}
-                  disabled={saving}
+                  disabled={saving || readOnly}
                   style={{
                     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
                     background: 'none', border: 'none', cursor: isCurrent ? 'default' : 'pointer',
@@ -75,7 +78,7 @@ function PipelineBar({ status, dealId, onUpdate }) {
               </React.Fragment>
             );
           })}
-          <button
+          {!readOnly && <button
             className="btn-ghost btn-sm"
             onClick={() => handleStageClick('withdrawn')}
             disabled={saving}
@@ -83,7 +86,7 @@ function PipelineBar({ status, dealId, onUpdate }) {
             title="Mark as withdrawn"
           >
             ✕ Withdraw
-          </button>
+          </button>}
         </div>
       )}
     </div>
@@ -220,7 +223,7 @@ function fmtMoney(val) {
 }
 
 // ─── BLIND AD TAB ─────────────────────────────────────────────────────────────
-function BlindAdTab({ deal, onUpdate, needsReview }) {
+function BlindAdTab({ deal, onUpdate, needsReview, readOnly = false }) {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
@@ -229,6 +232,7 @@ function BlindAdTab({ deal, onUpdate, needsReview }) {
   useEffect(() => setText(deal.blind_ad_text || ''), [deal.blind_ad_text]);
 
   const handleGenerate = useCallback(async () => {
+    if (readOnly) return;
     if (text && !window.confirm('Regenerate replaces this blind ad, including any edits. Continue?')) return;
     setGenerating(true);
     setError('');
@@ -244,6 +248,7 @@ function BlindAdTab({ deal, onUpdate, needsReview }) {
   }, [deal.id, onUpdate, text]);
 
   const handleSaveEdit = async () => {
+    if (readOnly) return;
     await updateDeal(deal.id, { blind_ad_text: text });
     onUpdate();
   };
@@ -267,11 +272,13 @@ function BlindAdTab({ deal, onUpdate, needsReview }) {
   return (
     <div className="output-panel">
       <div className="output-toolbar">
-        <button className="btn-primary" onClick={handleGenerate} disabled={generating || needsReview}>
-          {generating
-            ? <><span className="spinner" />{text ? 'Regenerating…' : 'Generating…'}</>
-            : text ? '↺ Regenerate Blind Ad' : '⚡ Generate Blind Ad'}
-        </button>
+        {!readOnly && (
+          <button className="btn-primary" onClick={handleGenerate} disabled={generating || needsReview}>
+            {generating
+              ? <><span className="spinner" />{text ? 'Regenerating…' : 'Generating…'}</>
+              : text ? '↺ Regenerate Blind Ad' : '⚡ Generate Blind Ad'}
+          </button>
+        )}
         {text && (
           <>
             <button className="btn-ghost btn-sm" onClick={handleCopy}>
@@ -330,6 +337,7 @@ function BlindAdTab({ deal, onUpdate, needsReview }) {
             value={text}
             onChange={e => setText(e.target.value)}
             onBlur={handleSaveEdit}
+            readOnly={readOnly}
             spellCheck
           />
         </>
@@ -339,7 +347,7 @@ function BlindAdTab({ deal, onUpdate, needsReview }) {
 }
 
 // ─── FLYER TAB ────────────────────────────────────────────────────────────────
-function FlyerTab({ deal, onUpdate, needsReview }) {
+function FlyerTab({ deal, onUpdate, needsReview, readOnly = false }) {
   const [generating, setGenerating] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
@@ -350,6 +358,7 @@ function FlyerTab({ deal, onUpdate, needsReview }) {
   useEffect(() => setHtml(deal.flyer_html || ''), [deal.flyer_html]);
 
   const handleGenerate = useCallback(async () => {
+    if (readOnly) return;
     if (html && !window.confirm('Regenerate replaces this flyer, including any edits. Continue?')) return;
     setGenerating(true);
     setError('');
@@ -371,6 +380,10 @@ function FlyerTab({ deal, onUpdate, needsReview }) {
     setExporting(true);
     setError('');
     try {
+      if (readOnly) {
+        await downloadDealPdf(deal.id, 'flyer');
+        return;
+      }
       const exported = await exportFlyer(deal.id);
       if (exported.data?.page_fit?.flagged) {
         setFitNote('Page fit: the flyer PDF was tightened, and some content may still be long for one page.');
@@ -386,11 +399,13 @@ function FlyerTab({ deal, onUpdate, needsReview }) {
   return (
     <div className="output-panel">
       <div className="output-toolbar">
-        <button className="btn-primary" onClick={handleGenerate} disabled={generating || needsReview}>
-          {generating
-            ? <><span className="spinner" />{html ? 'Regenerating…' : 'Generating…'}</>
-            : html ? '↺ Regenerate Flyer' : '⚡ Generate Flyer'}
-        </button>
+        {!readOnly && (
+          <button className="btn-primary" onClick={handleGenerate} disabled={generating || needsReview}>
+            {generating
+              ? <><span className="spinner" />{html ? 'Regenerating…' : 'Generating…'}</>
+              : html ? '↺ Regenerate Flyer' : '⚡ Generate Flyer'}
+          </button>
+        )}
         {html && (
           <>
             <button className="btn-dark btn-sm" onClick={handleExportPdf} disabled={exporting}>
@@ -465,7 +480,7 @@ function FlyerTab({ deal, onUpdate, needsReview }) {
 }
 
 // ─── CBR TAB ──────────────────────────────────────────────────────────────────
-function CbrTab({ deal, onUpdate, needsReview }) {
+function CbrTab({ deal, onUpdate, needsReview, readOnly = false }) {
   const [generating, setGenerating] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
@@ -476,6 +491,7 @@ function CbrTab({ deal, onUpdate, needsReview }) {
   useEffect(() => setHtml(deal.cbr_html || ''), [deal.cbr_html]);
 
   const handleGenerate = useCallback(async () => {
+    if (readOnly) return;
     if (html && !window.confirm('Regenerate replaces this CBR, including any edits. Continue?')) return;
     setGenerating(true);
     setError('');
@@ -497,6 +513,10 @@ function CbrTab({ deal, onUpdate, needsReview }) {
     setExporting(true);
     setError('');
     try {
+      if (readOnly) {
+        await downloadDealPdf(deal.id, 'cbr');
+        return;
+      }
       const exported = await exportCbr(deal.id);
       if (exported.data?.page_fit?.flagged) {
         setFitNote('Page fit: the CBR was tightened for letter pages, and at least one page is still long.');
@@ -512,11 +532,13 @@ function CbrTab({ deal, onUpdate, needsReview }) {
   return (
     <div className="output-panel">
       <div className="output-toolbar">
-        <button className="btn-primary" onClick={handleGenerate} disabled={generating || needsReview}>
-          {generating
-            ? <><span className="spinner" />{html ? `Regenerating… ${elapsed}s` : 'Generating…'}</>
-            : html ? '↺ Regenerate CBR' : '⚡ Generate CBR'}
-        </button>
+        {!readOnly && (
+          <button className="btn-primary" onClick={handleGenerate} disabled={generating || needsReview}>
+            {generating
+              ? <><span className="spinner" />{html ? `Regenerating… ${elapsed}s` : 'Generating…'}</>
+              : html ? '↺ Regenerate CBR' : '⚡ Generate CBR'}
+          </button>
+        )}
         {html && (
           <>
             <button className="btn-dark btn-sm" onClick={handleExportPdf} disabled={exporting}>
@@ -613,6 +635,7 @@ const OUTPUT_TABS = ['blind-ad', 'flyer', 'cbr', 'activity'];
 
 export default function DealDetail() {
   const { id } = useParams();
+  const { readOnly } = useSession();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabFromUrl = searchParams.get('tab');
   const [deal, setDeal] = useState(null);
@@ -683,9 +706,11 @@ export default function DealDetail() {
           </div>
         </div>
         <div className="page-header-actions">
-          <Link to={`/marketing/deals/${id}/edit`}>
-            <button className="btn-ghost">✎ Edit Interview</button>
-          </Link>
+          {!readOnly && (
+            <Link to={`/marketing/deals/${id}/edit`}>
+              <button className="btn-ghost">✎ Edit Interview</button>
+            </Link>
+          )}
           <Link to="/marketing">
             <button className="btn-ghost">← Dashboard</button>
           </Link>
@@ -718,7 +743,7 @@ export default function DealDetail() {
       <MarketingConfirm deal={deal} onUpdate={loadDeal} onReview={handleReview} />
 
       {/* Pipeline stage bar */}
-      <PipelineBar status={deal.status} dealId={deal.id} onUpdate={loadDeal} />
+      <PipelineBar status={deal.status} dealId={deal.id} onUpdate={loadDeal} readOnly={readOnly} />
 
       {/* Output tabs */}
       <div className="tabs tabs-scroll">
@@ -744,9 +769,9 @@ export default function DealDetail() {
         ))}
       </div>
 
-      {activeTab === 'blind-ad' && <BlindAdTab deal={deal} onUpdate={loadDeal} needsReview={needsReview} />}
-      {activeTab === 'flyer' && <FlyerTab deal={deal} onUpdate={loadDeal} needsReview={needsReview} />}
-      {activeTab === 'cbr' && <CbrTab deal={deal} onUpdate={loadDeal} needsReview={needsReview} />}
+      {activeTab === 'blind-ad' && <BlindAdTab deal={deal} onUpdate={loadDeal} needsReview={needsReview} readOnly={readOnly} />}
+      {activeTab === 'flyer' && <FlyerTab deal={deal} onUpdate={loadDeal} needsReview={needsReview} readOnly={readOnly} />}
+      {activeTab === 'cbr' && <CbrTab deal={deal} onUpdate={loadDeal} needsReview={needsReview} readOnly={readOnly} />}
       {activeTab === 'activity' && <ActivityTab dealId={deal.id} />}
     </div>
   );

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { fetchDeals, deleteDeal } from '../api';
+import { useSession } from '../session';
 
 const ADVISORS = ['Michael', 'Robin', 'Alisha', 'Lee', 'Lance'];
 
@@ -21,6 +22,7 @@ export default function Dashboard() {
   const [filterAdvisor, setFilterAdvisor] = useState('');
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const navigate = useNavigate();
+  const { readOnly } = useSession();
 
   const load = async () => {
     setLoading(true);
@@ -57,9 +59,11 @@ export default function Dashboard() {
           <div className="page-subtitle">{deals.length} deal{deals.length !== 1 ? 's' : ''} total</div>
         </div>
         <div className="page-header-actions">
-          <Link to="/marketing/deals/new">
-            <button className="btn-primary btn-lg">+ New Deal</button>
-          </Link>
+          {!readOnly && (
+            <Link to="/marketing/deals/new">
+              <button className="btn-primary btn-lg">+ New Deal</button>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -102,11 +106,13 @@ export default function Dashboard() {
             <div className="empty-state-icon">📋</div>
             <div className="empty-state-title">No Deals Yet</div>
             <p>Create your first deal to get started building marketing materials.</p>
-            <div style={{ marginTop: 20 }}>
-              <Link to="/marketing/deals/new">
-                <button className="btn-primary">Create First Deal</button>
-              </Link>
-            </div>
+            {!readOnly && (
+              <div style={{ marginTop: 20 }}>
+                <Link to="/marketing/deals/new">
+                  <button className="btn-primary">Create First Deal</button>
+                </Link>
+              </div>
+            )}
           </div>
         ) : (
           <div className="table-scroll">
@@ -140,14 +146,18 @@ export default function Dashboard() {
                     <td>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         <button className="btn-ghost btn-sm" onClick={() => navigate(`/marketing/deals/${deal.id}`)}>
-                          Generate / Download
+                          {readOnly ? 'View' : 'Generate / Download'}
                         </button>
-                        <button className="btn-ghost btn-sm" onClick={() => navigate(`/marketing/deals/${deal.id}/edit`)}>
-                          Edit
-                        </button>
-                        <button className="btn-danger btn-sm" onClick={() => setDeleteConfirm(deal)}>
-                          Delete
-                        </button>
+                        {!readOnly && (
+                          <button className="btn-ghost btn-sm" onClick={() => navigate(`/marketing/deals/${deal.id}/edit`)}>
+                            Edit
+                          </button>
+                        )}
+                        {!readOnly && (
+                          <button className="btn-danger btn-sm" onClick={() => setDeleteConfirm(deal)}>
+                            Delete
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect, useContext, createContext } from 'react';
 import { Link } from 'react-router-dom';
 import { updateDeal } from '../api';
+import { useSession } from '../session';
 import { interviewHasContent, mergeInterview, parseInterview } from './interviewDraft';
 
 const TEAM_MEMBERS = [
@@ -122,6 +123,7 @@ function clearDraft(id) {
 const SAVE_DEBOUNCE_MS = 700;
 
 export default function InterviewForm({ deal, onUpdate }) {
+  const { readOnly } = useSession();
   const serverData = parseInterview(deal.interview_data);
   const [data, setData] = useState(() => {
     const draft = loadDraft(deal.id);
@@ -152,6 +154,7 @@ export default function InterviewForm({ deal, onUpdate }) {
   }, []);
 
   const persist = useCallback(async (latestData) => {
+    if (readOnly) return;
     if (!hydratedRef.current || !dirtyRef.current) return;
     if (!interviewHasContent(latestData) && interviewHasContent(serverSnapshotRef.current)) return;
     const payload = JSON.stringify(latestData);
@@ -179,17 +182,18 @@ export default function InterviewForm({ deal, onUpdate }) {
     } catch {
       setSaveStatus('error');
     }
-  }, []);
+  }, [readOnly]);
 
   const queueSave = useCallback(() => {
-    if (!hydratedRef.current) return;
+    if (readOnly || !hydratedRef.current) return;
     dirtyRef.current = true;
     setSaveStatus('saving');
     clearTimeout(saveTimeout.current);
     saveTimeout.current = setTimeout(() => persist(dataRef.current), SAVE_DEBOUNCE_MS);
-  }, [persist]);
+  }, [persist, readOnly]);
 
   const flushSave = useCallback((latestData, id) => {
+    if (readOnly) return;
     if (!hydratedRef.current || !dirtyRef.current) return;
     if (!interviewHasContent(latestData) && interviewHasContent(serverSnapshotRef.current)) return;
     const payload = JSON.stringify(latestData);
@@ -199,7 +203,7 @@ export default function InterviewForm({ deal, onUpdate }) {
       if (dealIdRef.current === id) dirtyRef.current = true;
       saveDraft(id, latestData);
     });
-  }, []);
+  }, [readOnly]);
 
   // Push a restored browser draft up to the server, and flush on leave
   // so navigating to Generate does not drop the last edits.
@@ -844,7 +848,7 @@ export default function InterviewForm({ deal, onUpdate }) {
             Download buttons appear after you click Generate on each tab.
           </div>
           <Link to={`/marketing/deals/${deal.id}`}>
-            <button className="btn-primary" type="button">Generate &amp; Download Marketing →</button>
+            <button className="btn-primary" type="button">{readOnly ? 'View marketing →' : 'Generate & Download Marketing →'}</button>
           </Link>
         </div>
 

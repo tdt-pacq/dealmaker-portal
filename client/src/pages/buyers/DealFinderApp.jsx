@@ -9,7 +9,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { getAuth } from '../../api';
+import { getAuth, isReadOnlySession } from '../../api';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -248,6 +248,7 @@ function ProfileForm({ onSave, onCancel, profile }) {
   const upd = (k, v) => setForm(p => ({ ...p, [k]: v }));
 
   const handleSave = async () => {
+    if (isReadOnlySession()) return;
     if (!form.buyer_name.trim() || !form.buyer_email.trim() || !form.industry.trim() || !form.location.trim()) {
       setErr('Buyer name, email, industry, and location are required.');
       return;
@@ -345,6 +346,7 @@ function ProfileCard({ profile, onDelete, onToggle, onRunResult, onEdit, onViewL
     : 'Never';
 
   const handleRun = async () => {
+    if (isReadOnlySession()) return;
     setRunning(true);
     setRunPhase('Starting search…');
     try {
@@ -379,6 +381,7 @@ function ProfileCard({ profile, onDelete, onToggle, onRunResult, onEdit, onViewL
   };
 
   const handleDelete = async () => {
+    if (isReadOnlySession()) return;
     if (!window.confirm(`Delete search profile for ${profile.buyer_name}? This cannot be undone.`)) return;
     setDeleting(true);
     try {
@@ -432,6 +435,7 @@ function ProfileCard({ profile, onDelete, onToggle, onRunResult, onEdit, onViewL
         {/* Actions */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0, alignItems: 'flex-end' }}>
           <button
+            className="write-control"
             onClick={handleRun}
             disabled={running}
             style={{ ...S.primaryBtn, padding: '6px 14px', fontSize: 12, minWidth: 100, opacity: running ? .7 : 1 }}
@@ -439,18 +443,21 @@ function ProfileCard({ profile, onDelete, onToggle, onRunResult, onEdit, onViewL
             {running ? <><Spinner size={12} />&nbsp;{runPhase || 'Running…'}</> : '▶ Run Now'}
           </button>
           <button
+            className="write-control"
             onClick={() => onEdit(profile)}
             style={{ ...S.ghostBtn, padding: '5px 10px', fontSize: 11 }}
           >
             ✏ Edit
           </button>
           <button
+            className="write-control"
             onClick={() => onToggle(profile.id)}
             style={{ ...S.ghostBtn, padding: '5px 10px', fontSize: 11 }}
           >
             {profile.active ? '⏸ Pause' : '▶ Activate'}
           </button>
           <button
+            className="write-control"
             onClick={handleDelete}
             disabled={deleting}
             style={{ ...S.dangerBtn, padding: '5px 10px', fontSize: 11, opacity: deleting ? .6 : 1 }}
@@ -527,6 +534,7 @@ export default function DealFinderApp() {
   };
 
   const handleToggle = async (id) => {
+    if (isReadOnlySession()) return;
     try {
       const res = await fetch(`/api/deal-finder/${id}/toggle`, { method: 'PATCH', headers: authHeaders() });
       const { active } = await res.json();
@@ -580,7 +588,7 @@ export default function DealFinderApp() {
         )}
 
         {/* New profile button / form */}
-        {!editingProfile && (
+        {!isReadOnlySession() && !editingProfile && (
           !showForm ? (
             <button onClick={() => setShowForm(true)} style={{ ...S.primaryBtn, marginBottom: 20 }}>
               + New Search Profile
@@ -600,7 +608,7 @@ export default function DealFinderApp() {
             <div style={{ fontSize: 36, marginBottom: 14 }}>🔍</div>
             <div style={{ fontSize: 17, fontWeight: 600, color: '#57534e', marginBottom: 8 }}>No search profiles yet</div>
             <div style={{ fontSize: 13, marginBottom: 20 }}>Create your first profile to start finding deals for Buyer's Academy members.</div>
-            <button onClick={() => setShowForm(true)} style={S.primaryBtn}>+ Create First Profile</button>
+            {!isReadOnlySession() && <button onClick={() => setShowForm(true)} style={S.primaryBtn}>+ Create First Profile</button>}
           </div>
         ) : (
           profiles.map(p => (

@@ -10,6 +10,7 @@ import {
   saveSuccessPlanCompany,
   saveSuccessPlanPerson,
 } from '../../api';
+import { useSession } from '../../session';
 
 const STATUS_OPTIONS = [
   ['', '—'],
@@ -196,6 +197,7 @@ function CalcRow({ label, value, last }) {
 }
 
 export default function SuccessPlansApp() {
+  const { readOnly } = useSession();
   const [year, setYear] = useState(2027);
   const [data, setData] = useState(null);
   const [mode, setMode] = useState('company');
@@ -282,6 +284,7 @@ export default function SuccessPlansApp() {
   };
 
   const saveCompany = async () => {
+    if (readOnly) return;
     setSaving(true);
     setError('');
     try {
@@ -296,6 +299,7 @@ export default function SuccessPlansApp() {
   };
 
   const savePerson = async (personId) => {
+    if (readOnly) return;
     const draft = personDrafts[personId];
     if (!draft) return;
     if (draft.priorities.some((p) => !String(p.body || '').trim() && (p.status || p.due_date || p.company_priority_id))) {
@@ -325,6 +329,7 @@ export default function SuccessPlansApp() {
   };
 
   const addPerson = async () => {
+    if (readOnly) return;
     if (!roster.name.trim()) {
       setError('Name is required to add someone.');
       return;
@@ -351,6 +356,7 @@ export default function SuccessPlansApp() {
   };
 
   const addYear = async () => {
+    if (readOnly) return;
     const next = Number(yearInput);
     if (!Number.isInteger(next)) {
       setError('Enter a plan year, such as 2028.');
@@ -373,6 +379,7 @@ export default function SuccessPlansApp() {
   };
 
   const archivePerson = async (personId) => {
+    if (readOnly) return;
     setSaving(true);
     setError('');
     try {
@@ -389,6 +396,7 @@ export default function SuccessPlansApp() {
   };
 
   const restorePerson = async (personId) => {
+    if (readOnly) return;
     setSaving(true);
     setError('');
     try {
@@ -439,14 +447,14 @@ export default function SuccessPlansApp() {
           <select aria-label="Plan year" value={year} onChange={(e) => askYear(Number(e.target.value))} style={{ width: 110 }}>
             {(data?.years || [year]).map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
-          <button type="button" className="btn-ghost btn-sm" onClick={() => setShowYear((v) => !v)}>Add year</button>
+          <button type="button" className="btn-ghost btn-sm write-control" onClick={() => setShowYear((v) => !v)}>Add year</button>
           {mode !== 'company' && draft && (
-            <button type="button" className="btn-primary btn-sm" disabled={saving || !personIsDirty(selected.id)} onClick={() => savePerson(selected.id)}>
+            <button type="button" className="btn-primary write-control btn-sm" disabled={saving || !personIsDirty(selected.id)} onClick={() => savePerson(selected.id)}>
               {saving ? 'Saving…' : 'Save plan'}
             </button>
           )}
           {mode === 'company' && (
-            <button type="button" className="btn-primary btn-sm" disabled={saving || !companyDirty} onClick={saveCompany}>
+            <button type="button" className="btn-primary write-control btn-sm" disabled={saving || !companyDirty} onClick={saveCompany}>
               {saving ? 'Saving…' : 'Save strategy'}
             </button>
           )}
@@ -459,7 +467,7 @@ export default function SuccessPlansApp() {
             <Field label="New plan year">
               <input type="number" value={yearInput} placeholder="2028" onChange={(e) => setYearInput(e.target.value)} style={{ width: 140 }} />
             </Field>
-            <button type="button" className="btn-primary btn-sm" disabled={saving} onClick={addYear}>Open year</button>
+            <button type="button" className="btn-primary write-control btn-sm" disabled={saving} onClick={addYear}>Open year</button>
             <span style={{ fontSize: 12, color: '#57534e' }}>Copies the roster and assumptions. Income targets start blank.</span>
           </div>
         </div>
@@ -552,7 +560,7 @@ export default function SuccessPlansApp() {
           <div className="card" style={{ marginBottom: 16 }}>
             <div className="card-header">
               <span className="card-title">Company strategy</span>
-              <button type="button" className="btn-primary btn-sm" disabled={saving || !companyDirty} onClick={saveCompany}>
+              <button type="button" className="btn-primary write-control btn-sm" disabled={saving || !companyDirty} onClick={saveCompany}>
                 {saving ? 'Saving…' : 'Save strategy'}
               </button>
             </div>
@@ -755,7 +763,7 @@ export default function SuccessPlansApp() {
               <Field label="Commission split (%)" hint="Income target stays blank until you set it on their plan.">
                 <input type="number" min="0" max="100" step="0.1" value={roster.split} onChange={(e) => setRoster((r) => ({ ...r, split: e.target.value }))} />
               </Field>
-              <button type="button" className="btn-primary" disabled={saving} onClick={addPerson}>Add person</button>
+              <button type="button" className="btn-primary write-control" disabled={saving} onClick={addPerson}>Add person</button>
             </div>
           </div>
 
@@ -766,7 +774,7 @@ export default function SuccessPlansApp() {
                 {data.inactive.map((person) => (
                   <div key={person.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
                     <span>{person.name} <span style={{ color: '#57534e' }}>{person.role}</span></span>
-                    <button type="button" className="btn-ghost btn-sm" disabled={saving} onClick={() => restorePerson(person.id)}>Restore</button>
+                    <button type="button" className="btn-ghost btn-sm write-control" disabled={saving} onClick={() => restorePerson(person.id)}>Restore</button>
                   </div>
                 ))}
               </div>
@@ -791,10 +799,10 @@ export default function SuccessPlansApp() {
               </div>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                 {!confirmArchive ? (
-                  <button type="button" className="btn-ghost btn-sm" onClick={() => setConfirmArchive(true)}>Archive</button>
+                  <button type="button" className="btn-ghost btn-sm write-control" onClick={() => setConfirmArchive(true)}>Archive</button>
                 ) : (
                   <>
-                    <button type="button" className="btn-danger btn-sm" disabled={saving} onClick={() => archivePerson(selected.id)}>Archive</button>
+                    <button type="button" className="btn-danger btn-sm write-control" disabled={saving} onClick={() => archivePerson(selected.id)}>Archive</button>
                     <button type="button" className="btn-ghost btn-sm" onClick={() => setConfirmArchive(false)}>Cancel</button>
                   </>
                 )}
@@ -953,7 +961,7 @@ export default function SuccessPlansApp() {
               <ProgressRow label="Deals closed vs deals to close" actual={draft.deals_closed} target={calc.dealsToClose} format={(n) => String(Math.round(n))} />
               <ProgressRow label="Active pipeline vs commission pipeline" actual={draft.active_pipeline} target={calc.pipelineCommission} format={money} />
               <div>
-                <button type="button" className="btn-primary" disabled={saving || !personIsDirty(selected.id)} onClick={() => savePerson(selected.id)}>
+                <button type="button" className="btn-primary write-control" disabled={saving || !personIsDirty(selected.id)} onClick={() => savePerson(selected.id)}>
                   {saving ? 'Saving…' : 'Save plan'}
                 </button>
               </div>

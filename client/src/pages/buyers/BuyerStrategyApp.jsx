@@ -12,7 +12,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { getAuth } from '../../api';
+import { getAuth, isReadOnlySession } from '../../api';
 import './buyer-strategy.css';
 
 // ─── Copy-to-clipboard button ─────────────────────────────────────────────────
@@ -431,13 +431,13 @@ function InputForm({ form, setForm, onSubmit, onCancel, hasExistingReport, onVie
           {onCancel && (
             <button className="bs-btn bs-btn-secondary" onClick={onCancel}>Cancel</button>
           )}
-          <button
+          {!isReadOnlySession() && <button
             className="bs-btn bs-btn-primary"
             onClick={onSubmit}
             disabled={loading || !form.buyer_name.trim()}
           >
             🔬 Generate Buyer Intel Report
-          </button>
+          </button>}
         </div>
       </div>
     </div>
@@ -502,6 +502,7 @@ export default function BuyerStrategyApp() {
   }
 
   async function handleGenerate() {
+    if (isReadOnlySession()) return;
     setError('');
     setLoadingMsg('Researching buyer online…');
     setView('loading');
@@ -648,7 +649,7 @@ export default function BuyerStrategyApp() {
             AI-powered buyer research & call prep reports
           </p>
         </div>
-        <button className="bs-btn bs-btn-primary" onClick={startNew}>+ New Buyer</button>
+        {!isReadOnlySession() && <button className="bs-btn bs-btn-primary" onClick={startNew}>+ New Buyer</button>}
       </div>
 
       {buyers.length === 0 ? (
@@ -658,7 +659,7 @@ export default function BuyerStrategyApp() {
           <div style={{ fontSize: 13, marginBottom: 28, maxWidth: 340, margin: '0 auto 28px' }}>
             Add a buyer to generate an AI-powered intelligence report — personality type, hot points, objection prep, and customised call questions.
           </div>
-          <button className="bs-btn bs-btn-primary" onClick={startNew}>+ Add First Buyer</button>
+          {!isReadOnlySession() && <button className="bs-btn bs-btn-primary" onClick={startNew}>+ Add First Buyer</button>}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -709,12 +710,16 @@ export default function BuyerStrategyApp() {
                       View Report
                     </button>
                   )}
-                  <button className="bs-btn bs-btn-secondary bs-btn-sm" onClick={() => openBuyer(buyer)}>
-                    {buyer.lastReport ? 'Re-run' : '🔬 Research'}
-                  </button>
-                  <button className="bs-btn bs-btn-danger bs-btn-sm" onClick={() => deleteBuyer(buyer.id)}>
-                    Delete
-                  </button>
+                  {!isReadOnlySession() && (
+                    <button className="bs-btn bs-btn-secondary bs-btn-sm" onClick={() => openBuyer(buyer)}>
+                      {buyer.lastReport ? 'Re-run' : '🔬 Research'}
+                    </button>
+                  )}
+                  {!isReadOnlySession() && (
+                    <button className="bs-btn bs-btn-danger bs-btn-sm" onClick={() => deleteBuyer(buyer.id)}>
+                      Delete
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

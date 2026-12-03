@@ -1,8 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { LOGO_SRC } from '../assets/logo';
+import { useSession } from '../session';
 
 export default function Topbar({ onMenuClick, menuOpen = false }) {
+  const { readOnly } = useSession();
   return (
     <div className="portal-topbar" style={{
       background: 'rgba(255,255,255,0.62)',
@@ -35,6 +37,7 @@ export default function Topbar({ onMenuClick, menuOpen = false }) {
         <span className="brand-lockup-name">Dealmaker Portal</span>
       </Link>
       <img src={LOGO_SRC} alt="Peterson Acquisitions" style={{ height: 52, width: 'auto', maxWidth: '46%' }} />
+      {readOnly && <span className="readonly-badge">Read-only</span>}
     </div>
   );
 }

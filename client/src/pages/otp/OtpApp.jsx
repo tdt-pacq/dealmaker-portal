@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useCallback } from 'react';
-import { getAuth } from '../../api';
+import { getAuth, isReadOnlySession } from '../../api';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -526,6 +526,7 @@ export default function OtpApp() {
   }, []);
 
   const handleGenerate = async () => {
+    if (isReadOnlySession()) return;
     if (!form.businessName.trim()) {
       setError('Business Name is required.');
       return;
@@ -618,6 +619,7 @@ export default function OtpApp() {
               🔄 Reset
             </button>
             <button
+              className="write-control"
               onClick={handleGenerate}
               disabled={generating}
               style={{
@@ -945,6 +947,7 @@ export default function OtpApp() {
           <span style={{ color: '#dc2626', fontSize: 12 }}>⚠ {error}</span>
         )}
         <button
+          className="write-control"
           onClick={handleGenerate}
           disabled={generating}
           style={{

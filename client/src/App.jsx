@@ -4,6 +4,7 @@ import { getAuth, setAuth, clearAuth } from './api';
 import Sidebar from './components/Sidebar';
 import Topbar from './components/Topbar';
 import OnboardingModal, { hasSeenOnboarding } from './components/OnboardingModal';
+import { SessionProvider, useSession } from './session';
 
 const Home = lazy(() => import('./pages/Home'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -125,6 +126,7 @@ function PublicShareLayout() {
 
 function AuthenticatedShell({ onSignOut, showOnboarding, onCloseOnboarding }) {
   const location = useLocation();
+  const { readOnly } = useSession();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -140,7 +142,7 @@ function AuthenticatedShell({ onSignOut, showOnboarding, onCloseOnboarding }) {
   }, [mobileNavOpen]);
 
   return (
-    <div className={`portal-shell${mobileNavOpen ? ' nav-open' : ''}`}>
+    <div className={`portal-shell${readOnly ? ' portal-readonly' : ''}${mobileNavOpen ? ' nav-open' : ''}`}>
       {mobileNavOpen && (
         <button
           type="button"
@@ -169,6 +171,9 @@ function AuthenticatedShell({ onSignOut, showOnboarding, onCloseOnboarding }) {
             menuOpen={mobileNavOpen}
           />
         </div>
+        {readOnly && (
+          <div className="readonly-banner" role="status">Read-only. You can review saved deals. Changes are turned off.</div>
+        )}
         <main className="portal-content">
           <Suspense fallback={<LoadingFallback />}>
             <Routes>
@@ -235,11 +240,13 @@ export default function App() {
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       {authed ? (
-        <AuthenticatedShell
-          onSignOut={handleLogout}
-          showOnboarding={showOnboarding}
-          onCloseOnboarding={() => setShowOnboarding(false)}
-        />
+        <SessionProvider>
+          <AuthenticatedShell
+            onSignOut={handleLogout}
+            showOnboarding={showOnboarding}
+            onCloseOnboarding={() => setShowOnboarding(false)}
+          />
+        </SessionProvider>
       ) : (
         <Routes>
           <Route path="/engagements/:token" element={<PublicShareLayout />} />

@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { fetchDeal, createDeal, updateDeal, fetchCurrentUser } from '../api';
 import InterviewForm from '../components/InterviewForm';
 import DocumentExtractor from '../components/DocumentExtractor';
+import { useSession } from '../session';
 
 const ADVISORS = ['Michael', 'Robin', 'Alisha', 'Lee', 'Lance'];
 
@@ -21,6 +22,7 @@ export default function NewDeal() {
   const [advisorName, setAdvisorName] = useState('');
   const [status, setStatus] = useState('draft');
   const [step, setStep] = useState(isEdit ? 'form' : 'meta');
+  const { readOnly } = useSession();
 
   // Pre-fill advisor from the logged-in user
   useEffect(() => {
@@ -48,6 +50,7 @@ export default function NewDeal() {
 
   const handleCreateDeal = async (e) => {
     e.preventDefault();
+    if (readOnly) return;
     if (!dealName.trim()) { setError('Deal name is required'); return; }
     setSaving(true);
     try {
@@ -60,7 +63,7 @@ export default function NewDeal() {
   };
 
   const handleMetaUpdate = async () => {
-    if (!deal) return;
+    if (readOnly || !deal) return;
     try {
       await updateDeal(deal.id, { deal_name: dealName, advisor_name: advisorName, status });
     } catch { /* autosave — silent fail */ }
@@ -71,6 +74,20 @@ export default function NewDeal() {
       <div style={{ textAlign: 'center', padding: 60 }}>
         <div className="spinner spinner-dark" style={{ width: 32, height: 32, borderWidth: 4, display: 'inline-block' }} />
         <div style={{ marginTop: 12, color: '#57534e' }}>Loading deal…</div>
+      </div>
+    );
+  }
+
+  if (!isEdit && readOnly) {
+    return (
+      <div className="page-content">
+        <div className="page-header">
+          <div>
+            <div className="page-title">New Deal</div>
+            <div className="page-subtitle">This account can review saved deals.</div>
+          </div>
+        </div>
+        <div className="alert alert-error">Read-only account cannot create a deal.</div>
       </div>
     );
   }
@@ -134,7 +151,7 @@ export default function NewDeal() {
 
   // Step 2: Edit mode — show interview form
   return (
-    <div className="page-content">
+    <div className={`page-content${readOnly ? ' readonly-view' : ''}`}>
       <div className="page-header">
         <div>
           <div className="page-title" style={{ fontSize: 22 }}>
@@ -147,7 +164,7 @@ export default function NewDeal() {
         </div>
         <div className="page-header-actions">
           <Link to={`/marketing/deals/${id}`}>
-            <button className="btn-primary">Generate &amp; Download Marketing →</button>
+            <button className="btn-primary">{readOnly ? 'View marketing →' : 'Generate & Download Marketing →'}</button>
           </Link>
           <Link to="/marketing">
             <button className="btn-ghost">← Dashboard</button>

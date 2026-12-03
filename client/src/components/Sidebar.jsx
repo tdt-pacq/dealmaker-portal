@@ -334,6 +334,7 @@ export default function Sidebar({ collapsed, mobileOpen = false, onToggle, onClo
       }}>
         <button
           type="button"
+          className="write-control"
           onClick={() => setShowPasswordModal(true)}
           title={collapsed ? 'Change Password' : undefined}
           style={{

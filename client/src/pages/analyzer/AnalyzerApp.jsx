@@ -774,7 +774,7 @@ const T1 = ({state,set,primeRate,importTaxReturn}) => {
             Duplicate tax years detected. Set Most recent year so each completed return keeps its own year — valuations use the most recent completed tax year, not YTD.
           </div>
         )}
-        {state.years.map((yd,i)=><YearSec key={'yr-'+i} yd={yd} onChange={yd=>upY(i,yd)} onImport={()=>importTaxReturn(i)} reVal={pn(state.su?.reVal)} mostRecentYear={state.mostRecentYear} yearEditable={false}/>)}
+        {state.years.map((yd,i)=><YearSec key={'yr-'+i} yd={yd} onChange={yd=>upY(i,yd)} onImport={importTaxReturn?()=>importTaxReturn(i):null} reVal={pn(state.su?.reVal)} mostRecentYear={state.mostRecentYear} yearEditable={false}/>)}
         {state.ytdEnabled&&(()=>{
           const months=ytdMonthsFromStr(state.ytdThrough);
           const annSDE=months>0?annYTDSDE(state.ytdData,state.ytdThrough):0;
@@ -1534,7 +1534,7 @@ const T6 = ({state,set,importBalanceSheet}) => {
           {state.years.map((y,i)=>(
             <div key={i} style={{textAlign:'center',paddingBottom:8,borderBottom:'1px solid #e6dfd6',marginBottom:8}}>
               <div style={{fontWeight:700,color:'#1d4ed8',fontSize:13,marginBottom:4}}>{y.year}<RecentTag show={isRecentCol(y.year, state.mostRecentYear)} /></div>
-              <button onClick={()=>importBalanceSheet(i)} style={{fontSize:10,padding:'3px 8px',background:'rgba(255,255,255,0.94)',color:'#57534e',border:'1px solid #e4dcd2',borderRadius:4,cursor:'pointer'}}> Import PDF</button>
+              {importBalanceSheet && <button onClick={()=>importBalanceSheet(i)} style={{fontSize:10,padding:'3px 8px',background:'rgba(255,255,255,0.94)',color:'#57534e',border:'1px solid #e4dcd2',borderRadius:4,cursor:'pointer'}}> Import PDF</button>}
             </div>
           ))}
           <div style={{gridColumn:'1/-1',borderBottom:'1px solid #e6dfd6',marginBottom:6}}/>
@@ -1636,7 +1636,7 @@ const TIndustry = ({state,set,importIndustryReport}) => {
             {ind.name&&<div style={{color:'#6d28d9',fontSize:13,fontWeight:600}}>{ind.name}{ind.naics?` · NAICS ${ind.naics}`:''}</div>}
             {ind.source&&<div style={{color:'#57534e',fontSize:11,marginTop:2}}>{ind.source}{ind.reportYear?` · ${ind.reportYear}`:''}</div>}
           </div>
-          <button onClick={importIndustryReport} style={{fontSize:11,padding:'6px 12px',background:'rgba(255,255,255,0.94)',color:'#57534e',border:'1px solid #e4dcd2',borderRadius:6,cursor:'pointer',whiteSpace:'nowrap'}}> Import Industry PDF</button>
+          {importIndustryReport && <button onClick={importIndustryReport} style={{fontSize:11,padding:'6px 12px',background:'rgba(255,255,255,0.94)',color:'#57534e',border:'1px solid #e4dcd2',borderRadius:6,cursor:'pointer',whiteSpace:'nowrap'}}> Import Industry PDF</button>}
         </div>
         {!hasData&&(
           <div style={{color:'#44403c',fontSize:12,fontStyle:'italic',padding:'12px 0'}}>No industry data yet. Click "Import Industry PDF" to upload a Business Brokerage Press or BizMiner report and extract benchmarks automatically.</div>
@@ -2680,7 +2680,7 @@ const WaterfallChart = ({steps}) => {
 };
 
 /* ── Tab: Narrative Report ─────────────────────────── */
-const TNarrative = ({state,narrative,setNarrative,narrativeStatus,setNarrativeStatus}) => {
+const TNarrative = ({state,narrative,setNarrative,narrativeStatus,setNarrativeStatus,allowGenerate=true}) => {
   const [status,setStatus]=[narrativeStatus,setNarrativeStatus];
   const [copied,setCopied]=useState(false);
 
@@ -2714,6 +2714,7 @@ const TNarrative = ({state,narrative,setNarrative,narrativeStatus,setNarrativeSt
   })():[];
 
   const generate=async()=>{
+    if(!allowGenerate) return;
     setStatus('loading');
     const auth=sessionStorage.getItem('pacq_auth');
     const headers={'Content-Type':'application/json'};
@@ -2811,9 +2812,9 @@ const TNarrative = ({state,narrative,setNarrative,narrativeStatus,setNarrativeSt
       {/* ── AI Narrative ── */}
       <div style={{borderTop:'1px solid #e6dfd6',paddingTop:20,marginTop:4}}>
         <div style={{fontSize:11,color:'#44403c',textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:12}}>AI Narrative Analysis</div>
-        {status==='idle'&&(
-          <button onClick={generate} style={{...btnStyle('#C4592F','#ffffff'),fontSize:13,padding:'10px 24px'}}>{hasData?'Generate Narrative Report':'Enter income statement data first'}</button>
-        )}
+          {status==='idle'&&allowGenerate&&(
+            <button onClick={generate} style={{...btnStyle('#C4592F','#ffffff'),fontSize:13,padding:'10px 24px'}}>{hasData?'Generate Narrative Report':'Enter income statement data first'}</button>
+          )}
         {status==='loading'&&(
           <div style={{padding:32,textAlign:'center'}}>
             <div style={{color:'#C4592F',fontSize:13,marginBottom:6}}>Generating narrative…</div>
@@ -2920,8 +2921,27 @@ const LoadModal = ({onClose, onLoad, user}) => {
   const [deals, setDeals] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [deleting, setDeleting] = React.useState(null);
+  const [loadError, setLoadError] = React.useState('');
+  const readOnly = !!user?.readonly;
 
   React.useEffect(()=>{
+    if (readOnly) {
+      const headers = {};
+      const auth = sessionStorage.getItem('pacq_auth');
+      if (auth) headers.Authorization = `Basic ${auth}`;
+      fetch('/api/analyzer/deals', { headers })
+        .then(async (res) => {
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(body.error || 'Could not load deals');
+          setDeals(Array.isArray(body.deals) ? body.deals : []);
+        })
+        .catch((err) => {
+          setLoadError(err.message || 'Could not load deals');
+          setDeals([]);
+        })
+        .finally(() => setLoading(false));
+      return;
+    }
     const db = firebase.firestore();
     db.collection('deals').orderBy('_savedAt','desc').get()
       .then(snap=>{
@@ -2930,9 +2950,10 @@ const LoadModal = ({onClose, onLoad, user}) => {
       })
       .catch(()=>setDeals([]))
       .finally(()=>setLoading(false));
-  },[]);
+  },[readOnly]);
 
   const handleDelete = async (id, nm) => {
+    if(readOnly) return;
     if(!window.confirm(`Delete "${nm}" from shared library?`)) return;
     setDeleting(id);
     try {
@@ -2944,9 +2965,10 @@ const LoadModal = ({onClose, onLoad, user}) => {
   };
 
   const rel = ts => {
-    if(!ts) return '';
+    const ms = toSavedAtMillis(ts);
+    if(ms==null) return '';
     try {
-      const secs = Math.floor((Date.now() - ts.toMillis())/1000);
+      const secs = Math.floor((Date.now() - ms)/1000);
       if(secs<60) return 'just now';
       if(secs<3600) return `${Math.floor(secs/60)}m ago`;
       if(secs<86400) return `${Math.floor(secs/3600)}h ago`;
@@ -2964,6 +2986,8 @@ const LoadModal = ({onClose, onLoad, user}) => {
         </div>
         {loading ? (
           <div style={{textAlign:'center',padding:32,color:'#57534e'}}>Loading deals...</div>
+        ) : loadError ? (
+          <div style={{textAlign:'center',padding:32,color:'#57534e'}}>{loadError}</div>
         ) : deals.length===0 ? (
           <div style={{textAlign:'center',padding:32,color:'#57534e'}}>No deals in shared library yet.</div>
         ) : (
@@ -2982,7 +3006,7 @@ const LoadModal = ({onClose, onLoad, user}) => {
                   style={{background:'#C4592F',color:'#ffffff',border:'none',borderRadius:5,padding:'5px 12px',cursor:'pointer',fontSize:12,flexShrink:0}}>
                   Load
                 </button>
-                {(d._savedBy===user?.email) && (
+                {!readOnly && (d._savedBy===user?.email) && (
                   <button onClick={()=>handleDelete(d.id, d.dealName||d.id)}
                     disabled={deleting===d.id}
                     style={{background:'#fef2f2',color:'#dc2626',border:'none',borderRadius:5,padding:'5px 10px',cursor:'pointer',fontSize:12,flexShrink:0,opacity:deleting===d.id?0.5:1}}>
@@ -3615,28 +3639,50 @@ function App() {
   const [narrativeStatus,setNarrativeStatus]=useState('idle');
   useEffect(()=>{
     let alive = true;
-    const unsub = firebase.auth().onAuthStateChanged(async u=>{
-      if(!alive) return;
-      if(!u){
-        setUser(null);
+    let unsub = () => {};
+    const watchFirebase = () => {
+      unsub = firebase.auth().onAuthStateChanged(async u=>{
+        if(!alive) return;
+        if(!u){
+          setUser(null);
+          setAuthLoading(false);
+          return;
+        }
+        const provider = await resolveSignInProvider(u);
+        if(!alive) return;
+        if(firebase.auth().currentUser?.uid !== u.uid){
+          setAuthLoading(false);
+          return;
+        }
+        if(isAnalyzerUserAllowed(u, provider)){
+          setUser(u);setAuthDenied(false);
+        } else {
+          setUser(null);
+          setAuthDenied(true);
+          firebase.auth().signOut();
+        }
         setAuthLoading(false);
-        return;
-      }
-      const provider = await resolveSignInProvider(u);
-      if(!alive) return;
-      if(firebase.auth().currentUser?.uid !== u.uid){
-        setAuthLoading(false);
-        return;
-      }
-      if(isAnalyzerUserAllowed(u, provider)){
-        setUser(u);setAuthDenied(false);
-      } else {
-        setUser(null);
-        setAuthDenied(true);
-        firebase.auth().signOut();
-      }
-      setAuthLoading(false);
-    });
+      });
+    };
+    (async () => {
+      try {
+        const headers = {};
+        const auth = sessionStorage.getItem('pacq_auth');
+        if (auth) headers.Authorization = `Basic ${auth}`;
+        const res = await fetch('/api/users/me', { headers });
+        if (res.ok) {
+          const me = await res.json();
+          if (me && me.role === 'readonly') {
+            if (!alive) return;
+            setUser({ email: me.username || '', displayName: 'Read-only', readonly: true });
+            setAuthDenied(false);
+            setAuthLoading(false);
+            return;
+          }
+        }
+      } catch (_) { /* fall through to Firebase sign-in */ }
+      if (alive) watchFirebase();
+    })();
     return ()=>{ alive = false; unsub(); };
   },[]);
   stateRef.current=state;
@@ -3711,6 +3757,7 @@ function App() {
     });
   };
   const commitDeal=async({force=false,gen=null}={})=>{
+    if(userRef.current?.readonly) return 'skipped';
     const named=stateRef.current;
     if(!named.dealName?.trim()||!named.advisorName?.trim()) return 'skipped';
     if(!force && gen!=null && gen!==editGenRef.current) return 'stale';
@@ -3772,6 +3819,7 @@ function App() {
   // Shared copy wins for a named deal once the advisor is signed in.
   // A failed read (offline) leaves the local draft in place.
   useEffect(()=>{
+    if(user?.readonly){setSyncReady(true);return;}
     if(!user){setSyncReady(false);return;}
     let cancelled=false;
     const draft=stateRef.current;
@@ -3801,6 +3849,7 @@ function App() {
   },[user]);
   // Live updates for the open deal. Resubscribe when the name changes.
   useEffect(()=>{
+    if(user?.readonly) return;
     if(!user||!syncReady) return;
     const name=state.dealName?.trim();
     if(!name) return;
@@ -3843,6 +3892,7 @@ function App() {
   },[user,syncReady,state.dealName]);
   // Autosave only after the startup read, and only when this draft is not the shared version.
   useEffect(()=>{
+    if(user?.readonly) return;
     if(!syncReady||!user) return;
     if(state===cleanStateRef.current) return;
     if(conflictRef.current) return;
@@ -3869,6 +3919,7 @@ function App() {
     };
   },[state,syncReady,user]);
   const save=async()=>{
+    if(userRef.current?.readonly) return;
     if(!state.dealName?.trim()){alert('Please enter a Deal Name before saving.');return;}
     if(!state.advisorName?.trim()){alert('Please enter an Advisor Name before saving.');return;}
     if(saveTimer.current){clearTimeout(saveTimer.current);saveTimer.current=null;}
@@ -3890,6 +3941,7 @@ function App() {
     flashUpdated(savedByLabel(data));
   };
   const keepMine=async()=>{
+    if(userRef.current?.readonly) return;
     if(!window.confirm('Overwrite the newer shared version with your copy? This replaces the other version of this deal.')) return;
     if(saveTimer.current){clearTimeout(saveTimer.current);saveTimer.current=null;}
     setSaveStatus('saving');
@@ -3900,8 +3952,23 @@ function App() {
       alert(`Cloud sync failed: ${e.message}`);
     }
   };
-  const load=data=>{
-    applyShared(data);
+  const load=async data=>{
+    let next=data;
+    if(userRef.current?.readonly && data?.id){
+      try{
+        const headers={};
+        const auth=sessionStorage.getItem('pacq_auth');
+        if(auth) headers.Authorization=`Basic ${auth}`;
+        const res=await fetch(`/api/analyzer/deals/${encodeURIComponent(data.id)}`,{headers});
+        const body=await res.json().catch(()=>({}));
+        if(!res.ok) throw new Error(body.error||'Could not open that deal');
+        next=body;
+      }catch(err){
+        alert(err.message||'Could not open that deal');
+        return;
+      }
+    }
+    applyShared(next);
     setShowLoad(false);
     setTab('dashboard');
   };
@@ -3930,6 +3997,7 @@ function App() {
     URL.revokeObjectURL(url);
   };
   const importDeal=()=>{
+    if(userRef.current?.readonly) return;
     const input=document.createElement('input');
     input.type='file'; input.accept='.json';
     input.onchange=e=>{
@@ -3955,6 +4023,7 @@ function App() {
     input.click();
   };
   const extractFromPDF=async(file,prompt)=>{
+    if(userRef.current?.readonly) throw new Error('Read-only account cannot upload files');
     // Send file as multipart — server extracts text with pdf-parse, sends text to Claude
     // Avoids base64 encoding which bloats token count past Claude's 200K context limit
     const auth=sessionStorage.getItem('pacq_auth');
@@ -4116,7 +4185,10 @@ function App() {
           </div>
         </div>
         <div style={{padding:'12px 16px',borderBottom:'1px solid #e6dfd6'}}>
-          {[['+ New Deal',newDeal,'#f4efe9','#1c1917'],['Save Deal',save,'#C4592F','#ffffff'],['Load Deal',()=>setShowLoad(true),'#f4efe9','#1c1917']].map(([l,fn,bg,c])=>(
+          {(user?.readonly
+            ? [['Load Deal',()=>setShowLoad(true),'#f4efe9','#1c1917']]
+            : [['+ New Deal',newDeal,'#f4efe9','#1c1917'],['Save Deal',save,'#C4592F','#ffffff'],['Load Deal',()=>setShowLoad(true),'#f4efe9','#1c1917']]
+          ).map(([l,fn,bg,c])=>(
             <button key={l} onClick={fn} style={{display:'block',width:'100%',marginBottom:4,fontSize:12,background:bg,color:c,border:'none',borderRadius:5,padding:'7px 8px',cursor:'pointer',textAlign:'center'}}
               onMouseEnter={e=>{e.target.style.filter='brightness(1.2)';}} onMouseLeave={e=>{e.target.style.filter='';}}>{l}</button>
           ))}
@@ -4128,7 +4200,10 @@ function App() {
             </div>
           )}
           <div style={{borderTop:'1px solid #e6dfd6',marginTop:4,paddingTop:6}}>
-            {[['↓ Export Deal',exportDeal,'#fff7f3','#9A4022'],['↑ Import Deal',importDeal,'#fff7f3','#9A4022']].map(([l,fn,bg,c])=>(
+            {(user?.readonly
+              ? [['↓ Export Deal',exportDeal,'#fff7f3','#9A4022']]
+              : [['↓ Export Deal',exportDeal,'#fff7f3','#9A4022'],['↑ Import Deal',importDeal,'#fff7f3','#9A4022']]
+            ).map(([l,fn,bg,c])=>(
               <button key={l} onClick={fn} style={{display:'block',width:'100%',marginBottom:4,fontSize:12,background:bg,color:c,border:'1px solid #e8cfc3',borderRadius:5,padding:'7px 8px',cursor:'pointer',textAlign:'center'}}
                 onMouseEnter={e=>{e.target.style.filter='brightness(1.2)';}} onMouseLeave={e=>{e.target.style.filter='';}}>{l}</button>
             ))}
@@ -4144,11 +4219,15 @@ function App() {
           ))}
         </nav>
         <div style={{padding:'12px 16px',borderTop:'1px solid #e6dfd6'}}>
+          {user?.readonly ? (
+            <div style={{fontSize:11,color:'#9A4022',textAlign:'center',fontWeight:700,padding:'6px 8px'}}>Read-only</div>
+          ) : (
           <button onClick={()=>firebase.auth().signOut()}
             style={{display:'block',width:'100%',marginBottom:4,fontSize:10,background:'rgba(255,255,255,0.94)',color:'#57534e',border:'none',borderRadius:5,padding:'6px 8px',cursor:'pointer',textAlign:'center'}}
             onMouseEnter={e=>{e.target.style.filter='brightness(1.2)';}} onMouseLeave={e=>{e.target.style.filter='';}}>
             Sign Out ({user?.email})
           </button>
+          )}
         </div>
         <div style={{padding:'8px 16px 12px',fontSize:10,color:'#44403c'}}>v1.0 — QSI™ Market Price Analyzer</div>
       </div>
@@ -4162,24 +4241,24 @@ function App() {
             </p>
             <div className="deal-sync-banner-actions">
               <button type="button" className="deal-sync-btn deal-sync-btn-primary" onClick={loadLatest}>Load latest</button>
-              <button type="button" className="deal-sync-btn" onClick={keepMine}>Keep my version and overwrite</button>
+              {!user?.readonly && <button type="button" className="deal-sync-btn" onClick={keepMine}>Keep my version and overwrite</button>}
             </div>
           </div>
         )}
-        {tab==='input'&&<T1 state={state} set={setState} primeRate={primeRate} importTaxReturn={importTaxReturn}/>}
+        {tab==='input'&&<T1 state={state} set={setState} primeRate={primeRate} importTaxReturn={user?.readonly?null:importTaxReturn}/>}
         {tab==='dashboard'&&<T2 state={state}/>}
         {tab==='sde'&&<T3 state={state}/>}
         {tab==='ratios'&&<TRatios state={state}/>}
         {tab==='sources'&&<T4 state={state} set={setState}/>}
         {tab==='dscr'&&<T5 state={state} set={setState} primeRate={primeRate}/>}
         {tab==='seller'&&<TSeller state={state} set={setState}/>}
-        {tab==='projections'&&<ProjectionsTab state={state} set={setState} onSave={save}/>}
+        {tab==='projections'&&<ProjectionsTab state={state} set={setState} onSave={user?.readonly?undefined:save} readOnly={!!user?.readonly}/>}
         {tab==='roi'&&<TBuyerROI state={state} set={setState}/>}
-        {tab==='balance'&&<T6 state={state} set={setState} importBalanceSheet={importBalanceSheet}/>}
-        {tab==='industry'&&<TIndustry state={state} set={setState} importIndustryReport={importIndustryReport}/>}
+        {tab==='balance'&&<T6 state={state} set={setState} importBalanceSheet={user?.readonly?null:importBalanceSheet}/>}
+        {tab==='industry'&&<TIndustry state={state} set={setState} importIndustryReport={user?.readonly?null:importIndustryReport}/>}
         {tab==='proceeds'&&<T7 state={state} set={setState}/>}
         {tab==='nlb'&&<T8 state={state} set={setState}/>}
-        {tab==='narrative'&&<TNarrative state={state} narrative={narrative} setNarrative={setNarrative} narrativeStatus={narrativeStatus} setNarrativeStatus={setNarrativeStatus}/>}
+        {tab==='narrative'&&<TNarrative state={state} narrative={narrative} setNarrative={setNarrative} narrativeStatus={narrativeStatus} setNarrativeStatus={setNarrativeStatus} allowGenerate={!user?.readonly}/>}
         {tab==='report'&&<T9 state={state} narrative={narrative} narrativeStatus={narrativeStatus}/>}
       </div>
       </div>
