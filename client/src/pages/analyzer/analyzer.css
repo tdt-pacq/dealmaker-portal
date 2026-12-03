@@ -284,6 +284,49 @@
   overflow-wrap: normal;
   white-space: nowrap;
 }
+#analyzer-root .az-recent-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(196, 89, 47, 0.12);
+  color: #9A4022;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  line-height: 1.4;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+#analyzer-root .az-year-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gap-field);
+  margin: 0 0 var(--gap-section);
+}
+#analyzer-root .az-year-controls .field-group { min-width: 0; }
+#analyzer-root .az-year-controls input.input-field {
+  width: 96px;
+  text-align: center;
+}
+#analyzer-root .az-hscroll {
+  overflow-x: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+#analyzer-root .az-dscr-row,
+#analyzer-root .az-card-row {
+  display: flex;
+  gap: var(--space-3);
+  min-width: min(100%, max-content);
+}
+#analyzer-root .az-dscr-row > .card,
+#analyzer-root .az-card-row > .card {
+  flex: 1 0 200px;
+  min-width: 200px;
+}
 #analyzer-root .az-seg {
   display: inline-flex;
   width: max-content;
