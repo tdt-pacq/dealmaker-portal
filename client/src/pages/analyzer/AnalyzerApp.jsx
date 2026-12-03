@@ -710,7 +710,7 @@ function YearWindowControls({ state, set }) {
         <div className="az-seg" role="group" aria-label="Lookback">
           {[3, 5].map(n => (
             <button key={n} type="button" className="az-seg-btn" aria-pressed={lookback === n} onClick={() => pickLookback(n)}
-              style={{background:lookback===n?'#1d4ed8':'#f7f3ee',color:lookback===n?'#fff':'#57534e',border:'none',cursor:'pointer'}}>
+              style={{background:lookback===n?'var(--accent)':'var(--accent-soft)',color:lookback===n?'#fff':'var(--accent-ink)',border:'none',cursor:'pointer'}}>
               {n} years
             </button>
           ))}
