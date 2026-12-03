@@ -22,6 +22,15 @@ const router = express.Router();
 // GET /api/users/me — current user info (any authenticated user)
 // MUST be before /:id route to avoid "me" being treated as an id
 router.get('/me', (req, res) => {
+  if (req.user?.role === 'readonly') {
+    return res.json({
+      id: req.user.id,
+      username: req.user.username,
+      display_name: req.user.display_name,
+      role: 'readonly',
+      active: 1,
+    });
+  }
   const user = getDb()
     .prepare('SELECT id, username, display_name, role, active FROM users WHERE id = ?')
     .get(req.user.id);

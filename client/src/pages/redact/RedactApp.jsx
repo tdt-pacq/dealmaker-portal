@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback } from 'react';
+import { isReadOnlySession } from '../../api';
 
 function authHeaders() {
   const auth = sessionStorage.getItem('pacq_auth');
@@ -91,7 +92,7 @@ export default function RedactApp() {
 
   // ── Start redaction ───────────────────────────────────────────────────────
   async function handleRedact() {
-    if (!file) return;
+    if (isReadOnlySession() || !file) return;
     stopPolling();
     setErrorMsg('');
     setDownloadUrl(null);
@@ -224,6 +225,7 @@ export default function RedactApp() {
       {/* ── Action Buttons ── */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 24 }}>
         <button
+          className="write-control"
           onClick={handleRedact}
           disabled={!canRedact}
           style={{

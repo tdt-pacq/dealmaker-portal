@@ -870,9 +870,32 @@ function isFormReady() {
   );
 }
 
+let portalReadOnly = false;
+
 function checkReady() {
-  document.getElementById('gen-btn').disabled = !isFormReady();
+  const btn = document.getElementById('gen-btn');
+  if (portalReadOnly) {
+    btn.disabled = true;
+    btn.textContent = 'Read-only';
+    return;
+  }
+  btn.disabled = !isFormReady();
 }
+
+async function loadPortalRole() {
+  const auth = sessionStorage.getItem('pacq_auth');
+  if (!auth) return;
+  try {
+    const res = await fetch('/api/users/me', { headers: { Authorization: 'Basic ' + auth } });
+    if (!res.ok) return;
+    const me = await res.json();
+    if (me && me.role === 'readonly') {
+      portalReadOnly = true;
+      checkReady();
+    }
+  } catch (_) { /* leave the form available */ }
+}
+loadPortalRole();
 
 function setState(state) {
   const isLoading = state === 'loading';
@@ -887,7 +910,9 @@ function setState(state) {
   formCard.style.opacity = isLoading ? '.45' : '1';
   formCard.style.pointerEvents = isLoading ? 'none' : '';
 
-  document.getElementById('gen-btn').disabled = isLoading || !isFormReady();
+  const genBtn = document.getElementById('gen-btn');
+  genBtn.disabled = portalReadOnly || isLoading || !isFormReady();
+  if (portalReadOnly) genBtn.textContent = 'Read-only';
 }
 
 // ─── API CALL ─────────────────────────────────────────────────────────────────
@@ -994,6 +1019,7 @@ function showReport(report, bizName) {
 // ─── HANDLERS ─────────────────────────────────────────────────────────────────
 
 async function handleGenerate() {
+  if (portalReadOnly) return;
   const bizName  = document.getElementById('f-biz').value.trim();
   const url      = document.getElementById('f-url').value.trim();
   const seller   = document.getElementById('f-seller').value.trim();

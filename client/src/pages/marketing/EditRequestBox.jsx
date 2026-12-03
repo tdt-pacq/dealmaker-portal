@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { fetchMarketingVersions, restoreMarketingVersion, reviseMarketing } from '../../api';
+import { useSession } from '../../session';
 
 const FIELD = {
   blind_ad: 'blind_ad_text',
@@ -15,6 +16,7 @@ function when(iso) {
 }
 
 export default function EditRequestBox({ dealId, kind, needsReview, onApplied }) {
+  const { readOnly } = useSession();
   const [request, setRequest] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -29,6 +31,7 @@ export default function EditRequestBox({ dealId, kind, needsReview, onApplied })
   useEffect(() => { loadVersions(); }, [loadVersions]);
 
   async function applyChange() {
+    if (readOnly) return;
     const instruction = request.trim();
     if (instruction.length < 3) {
       setError('Describe the change you want.');
@@ -49,6 +52,7 @@ export default function EditRequestBox({ dealId, kind, needsReview, onApplied })
   }
 
   async function restore(versionId) {
+    if (readOnly) return;
     setBusy(true);
     setError('');
     try {
@@ -61,6 +65,8 @@ export default function EditRequestBox({ dealId, kind, needsReview, onApplied })
       setBusy(false);
     }
   }
+
+  if (readOnly) return null;
 
   return (
     <div className="edit-request">

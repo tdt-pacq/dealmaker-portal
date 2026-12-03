@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { fetchProposalByToken, updateProposal, getAuth } from '../../api';
+import { useSession } from '../../session';
 
 const SECTIONS = [
   { id: 'cover', n: '01', label: 'Cover' },
@@ -127,7 +128,8 @@ function Section({ id, n, title, kicker, children }) {
 
 export default function ProposalPage() {
   const { token } = useParams();
-  const canEdit = !!getAuth();
+  const { readOnly } = useSession();
+  const canEdit = !!getAuth() && !readOnly;
   const [proposal, setProposal] = useState(null);
   const [error, setError] = useState('');
   const [saveStatus, setSaveStatus] = useState('idle');

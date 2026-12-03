@@ -10,8 +10,36 @@ function getAuthHeader() {
 
 const api = axios.create({ baseURL: BASE });
 
+let readOnlySession = false;
+
+export function setReadOnlySession(value) {
+  readOnlySession = Boolean(value);
+}
+
+export function isReadOnlySession() {
+  return readOnlySession;
+}
+
+const READONLY_VIEW_POSTS = [
+  /^\/analyzer\/report\.pdf\/?$/,
+  /^\/generate\/summary\/?$/,
+];
+
+function isReadonlyViewPost(method, url) {
+  const verb = String(method || 'get').toUpperCase();
+  if (verb === 'GET' || verb === 'HEAD' || verb === 'OPTIONS') return true;
+  if (verb !== 'POST') return false;
+  const path = String(url || '').split('?')[0];
+  return READONLY_VIEW_POSTS.some((re) => re.test(path));
+}
+
 api.interceptors.request.use(config => {
   config.headers = { ...config.headers, ...getAuthHeader() };
+  if (readOnlySession && !isReadonlyViewPost(config.method, config.url)) {
+    const error = new Error('Read-only account cannot change data');
+    error.response = { status: 403, data: { error: 'Read-only account cannot change data' } };
+    return Promise.reject(error);
+  }
   return config;
 });
 

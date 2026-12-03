@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { fetchMarketingSummary, confirmMarketingSummary } from '../../api';
+import { useSession } from '../../session';
 
 const GROUPS = [
   ['basics', 'Business basics'],
@@ -16,6 +17,7 @@ function money(value) {
 }
 
 export default function MarketingConfirm({ deal, onUpdate, onReview }) {
+  const { readOnly } = useSession();
   const [review, setReview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
@@ -65,6 +67,7 @@ export default function MarketingConfirm({ deal, onUpdate, onReview }) {
   const weightedOk = years.filter((year) => Number(String(year.sde).replace(/[^0-9.]/g, '')) > 0).length >= 3;
 
   async function handleConfirm() {
+    if (readOnly) return;
     setSaving(true);
     setError('');
     try {
@@ -109,9 +112,11 @@ export default function MarketingConfirm({ deal, onUpdate, onReview }) {
               <div className="num">{confirmed.sba_rate}%</div>
             </div>
             <div>
-              <button type="button" className="btn-ghost btn-sm" onClick={() => { setEditing(true); onReview?.(true); }}>
-                Edit confirmed values
-              </button>
+              {!readOnly && (
+                <button type="button" className="btn-ghost btn-sm" onClick={() => { setEditing(true); onReview?.(true); }}>
+                  Edit confirmed values
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -303,7 +308,7 @@ export default function MarketingConfirm({ deal, onUpdate, onReview }) {
           );
         })}
 
-        <div className="cluster">
+        {!readOnly && <div className="cluster">
           <button type="button" className="btn-primary" onClick={handleConfirm} disabled={saving}>
             {saving ? 'Confirming…' : 'Confirm'}
           </button>
@@ -312,7 +317,7 @@ export default function MarketingConfirm({ deal, onUpdate, onReview }) {
               Cancel
             </button>
           )}
-        </div>
+        </div>}
       </div>
     </div>
   );

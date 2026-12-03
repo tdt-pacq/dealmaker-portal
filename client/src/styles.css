@@ -1138,6 +1138,48 @@ label.flex {
   transform: translateY(-50%);
   z-index: 2;
 }
+.readonly-badge {
+  position: absolute;
+  right: var(--space-4);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  border-radius: 999px;
+  border: 1px solid #e8cfc3;
+  background: #fff7f3;
+  color: #9A4022;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.readonly-banner {
+  margin: 0;
+  padding: var(--space-3) var(--pad-row-x);
+  background: #fff7f3;
+  border-bottom: 1px solid #e8cfc3;
+  color: #9A4022;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.portal-readonly .write-control {
+  display: none !important;
+}
+.portal-readonly .interview-layout input,
+.portal-readonly .interview-layout textarea,
+.portal-readonly .interview-layout select,
+.portal-readonly .az-shell input,
+.portal-readonly .az-shell textarea,
+.portal-readonly .az-shell select,
+.portal-readonly .readonly-view input,
+.portal-readonly .readonly-view textarea,
+.portal-readonly .readonly-view select {
+  pointer-events: none;
+}
 @media (max-width: 1024px) {
   .topbar-brand { display: inline-flex; }
   .topbar-brand .brand-lockup-name { font-size: 14px; }
