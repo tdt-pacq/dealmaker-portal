@@ -118,11 +118,15 @@ function text(page, str, x, y, width, opts = {}) {
   const savedY = doc.y;
   const savedX = doc.x;
   doc.font(opts.font || 'Helvetica').fontSize(opts.size || 9).fillColor(opts.color || INK);
-  doc.text(str == null ? '' : String(str), x, y, {
-    width,
+  const box = {
+    width: Math.max(Number(width) || 1, 1),
     align: opts.align || 'left',
     lineGap: opts.lineGap ?? 1,
-  });
+  };
+  // A fixed box stops PDFKit from inserting a page when a cell sits near
+  // the bottom margin. Table rows already measured their own height.
+  if (opts.height) box.height = opts.height;
+  doc.text(str == null ? '' : String(str), x, y, box);
   doc.x = savedX;
   doc.y = savedY;
 }
@@ -225,14 +229,24 @@ function rowHeight(page, columns, row) {
   return h;
 }
 
+function headerHeight(page, columns) {
+  let h = 16;
+  for (const col of columns) {
+    if (!col.tag) continue;
+    const tagH = heightOf(page, col.tag, Math.max(col.width - 6, 8), { size: 6, font: 'Helvetica' });
+    h = Math.max(h, 13 + tagH + 3);
+  }
+  return h;
+}
+
 function tableHeight(page, columns, rows, caption) {
   const captionH = caption ? 16 : 0;
   const body = rows.reduce((sum, row) => sum + rowHeight(page, columns, row), 0);
-  return captionH + 16 + body + 8;
+  return captionH + headerHeight(page, columns) + body + 8;
 }
 
 function table(page, columns, rows, caption, keepTogether = false) {
-  const headerH = 16;
+  const headerH = headerHeight(page, columns);
   const captionH = caption ? 16 : 0;
   const totalH = tableHeight(page, columns, rows, caption);
   if (keepTogether) ensureBlock(page, totalH);
@@ -252,9 +266,16 @@ function table(page, columns, rows, caption, keepTogether = false) {
     page.doc.restore();
     let x = ML;
     columns.forEach(col => {
-      text(page, col.label, x + 3, page.y + 4, col.width - 6, {
+      text(page, col.label, x + 3, page.y + 3, col.width - 6, {
         size: 7, font: 'Helvetica-Bold', color: MUTED, align: col.align || 'left',
+        height: Math.max(9, (col.tag ? 10 : headerH - 5)),
       });
+      if (col.tag) {
+        text(page, col.tag, x + 3, page.y + 12, col.width - 6, {
+          size: 6, font: 'Helvetica', color: COPPER, align: col.align || 'left',
+          height: Math.max(8, headerH - 14),
+        });
+      }
       x += col.width;
     });
     page.y += headerH;
@@ -276,11 +297,12 @@ function table(page, columns, rows, caption, keepTogether = false) {
       if (String(value).startsWith('-') || String(value).startsWith('(')) return RED;
       return row.bold ? INK : '#292524';
     };
-    text(page, row.label, x + 3, page.y + 3, columns[0].width - 6, { size, font, color: row.isSde ? COPPER : INK });
+    text(page, row.label, x + 3, page.y + 3, columns[0].width - 6, { size, font, color: row.isSde ? COPPER : INK, height: Math.max(10, h - 4) });
     x += columns[0].width;
     (row.cells || []).forEach((cell, i) => {
       text(page, cell, x + 3, page.y + 3, columns[i + 1].width - 6, {
         size, font, color: colorFor(i + 1, cell), align: columns[i + 1].align || 'right',
+        height: Math.max(10, h - 4),
       });
       x += columns[i + 1].width;
     });
@@ -292,13 +314,14 @@ function table(page, columns, rows, caption, keepTogether = false) {
   gap(page, 8);
 }
 
-function fitColumns(labels, firstWidth) {
+function fitColumns(labels, firstWidth, mostRecentYear) {
   const rest = Math.max(labels.length - 1, 1);
   const each = (CW - firstWidth) / rest;
   return labels.map((label, i) => ({
     label,
     width: i === 0 ? firstWidth : each,
     align: i === 0 ? 'left' : 'right',
+    tag: mostRecentYear != null && i > 0 && String(label) === String(mostRecentYear) ? 'Most recent' : '',
   }));
 }
 
@@ -309,10 +332,10 @@ function financials(page, report, section) {
     const caption = report.spread.groups.length > 1
       ? (idx === 0 ? 'Historical years' : 'Historical years, continued')
       : '';
-    table(page, fitColumns(['Metric', ...group.columns], 150), group.rows, caption);
+    table(page, fitColumns(['Metric', ...group.columns], 150, report.mostRecentYear), group.rows, caption);
   });
   const foot = [
-    `Weighted average SDE ${fmtMoney(report.sde.rawWeighted)}`,
+    `Weighted average SDE ${fmtMoney(report.sde.rawWeighted)}${report.sde.weightPhrase ? ` ${report.sde.weightPhrase}` : ''}`,
     `Most recent SDE ${fmtMoney(report.sde.rawRecent)}`,
     `Valuation basis: ${report.sde.basisName} ${fmtMoney(report.sde.rawBasis)}`,
   ];
@@ -372,7 +395,7 @@ function industry(page, report, section) {
   const years = ind.years || [];
   for (let i = 0; i < Math.max(years.length, 1); i += 3) {
     const slice = years.slice(i, i + 3);
-    const columns = fitColumns(['Metric', 'Industry', ...slice.map(y => String(y.year))], 130);
+    const columns = fitColumns(['Metric', 'Industry', ...slice.map(y => String(y.year))], 130, report.mostRecentYear);
     const bench = ind.grossBenchmark;
     const row = (label, pick, benchmark, higherBetter) => ({
       label,
@@ -412,7 +435,7 @@ function dscr(page, report, section) {
       ? `No market price is selected, and SDE after buyer salary is not positive, so no debt service is calculated. Required minimum ${d.minimum.toFixed(2)}×.`
       : `No market price is selected, so this table uses only the 3× after-salary sizing reference. It is not a financed Sources & Uses loan. Required minimum ${d.minimum.toFixed(2)}×.`);
   const dscrRows = d.rows.map(r => ({
-    label: r.year,
+    label: report.mostRecentYear != null && String(r.year) === String(report.mostRecentYear) ? `${r.year}\nMost recent` : r.year,
     bold: true,
     cells: [fmtMoney(r.sde), r.annualDebtService > 0 ? fmtMoney(r.annualDebtService) : '—', r.ratio == null ? '—' : r.ratio.toFixed(2), r.assessment],
   }));

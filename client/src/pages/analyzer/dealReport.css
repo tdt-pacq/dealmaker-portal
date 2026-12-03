@@ -202,7 +202,25 @@
 
 .deal-report-table-wrap {
   min-width: 0;
+  max-width: 100%;
   margin-top: var(--space-3);
+  overflow-x: auto;
+}
+
+.az-recent-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(196, 89, 47, 0.12);
+  color: #9A4022;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  line-height: 1.4;
+  vertical-align: middle;
+  white-space: nowrap;
 }
 
 .deal-report-table-title {

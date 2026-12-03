@@ -1,3 +1,5 @@
+import { weightedSum, lookbackCap } from '../../../../shared/dealYears.mjs';
+
 /**
  * Year and SDE selection for the Market Price Analyzer.
  * Pure functions so Fair Market "most recent SDE" can be tested without Firebase.
@@ -131,21 +133,25 @@ export const mostRecentYearData = yrs => {
 };
 export const mostRecentYear = mostRecentYearData;
 
-export const wtdSDE = yrs => {
-  const s=sortedByYear(yrs).map(y=>calcSDE(y).sde);
-  if(!s.length) return 0;
-  if(s.length===1) return s[0];
-  if(s.length===2) return (s[0]*2+s[1]*1)/3;
-  return (s[0]*3+s[1]*2+s[2]*1)/6;
+/**
+ * Weighted SDE across the lookback window, newest year first.
+ * Three years: (3×/2×/1×) ÷ 6. Five years: (5×/4×/3×/2×/1×) ÷ 15.
+ * Lookback omitted caps at the three newest years, matching deals saved
+ * before the 5-year window existed.
+ */
+export const wtdSDE = (yrs, lookback) => {
+  const cap = lookbackCap(lookback);
+  const s = sortedByYear(yrs).slice(0, cap).map(y => calcSDE(y).sde);
+  return weightedSum(s);
 };
 
 export const recentSDE = yrs => { const y=mostRecentYearData(yrs); return y ? calcSDE(y).sde : 0; };
 
 /**
  * SDE the Fair Market range is based on.
- * "Most recent" is the latest year column the analyzer shows (highest year
- * with revenue or SDE), not that figure minus buyer's salary.
+ * "Most recent" is the latest year column with revenue or SDE, not that
+ * figure minus buyer's salary. Weighted uses the lookback window.
  */
-export const fairMarketSde = (years, sdeBasis) => (
-  sdeBasis === 'weighted' ? wtdSDE(years) : recentSDE(years)
+export const fairMarketSde = (years, sdeBasis, lookback) => (
+  sdeBasis === 'weighted' ? wtdSDE(years, lookback) : recentSDE(years)
 );

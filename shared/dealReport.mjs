@@ -12,6 +12,8 @@
  * SDE helpers match client/src/pages/analyzer/sdeBasis.js. A parity test locks that.
  */
 
+import { weightedSum, lookbackCap, weightPhrase, inferMostRecentYear } from './dealYears.mjs';
+
 const pn = s => { const n = parseFloat(String(s ?? '').replace(/[$,]/g, '')); return Number.isNaN(n) ? 0 : n; };
 const isPT = et => ['1120-S', '1065', 'Schedule C'].includes(et);
 
@@ -81,12 +83,10 @@ const sortedByYear = yrs => [...(yrs || [])].filter(y => !isYtdYear(y)).map((y, 
   return d !== 0 ? d : b.i - a.i;
 }).map(x => x.y);
 
-function wtdSDE(yrs) {
-  const s = sortedByYear(yrs).map(y => calcSDE(y).sde);
-  if (!s.length) return 0;
-  if (s.length === 1) return s[0];
-  if (s.length === 2) return (s[0] * 2 + s[1] * 1) / 3;
-  return (s[0] * 3 + s[1] * 2 + s[2] * 1) / 6;
+function wtdSDE(yrs, lookback) {
+  const cap = lookbackCap(lookback);
+  const s = sortedByYear(yrs).slice(0, cap).map(y => calcSDE(y).sde);
+  return weightedSum(s);
 }
 function recentSDE(yrs) {
   for (const y of sortedByYear(yrs || [])) {
@@ -94,8 +94,8 @@ function recentSDE(yrs) {
   }
   return 0;
 }
-const fairMarketSde = (years, sdeBasis) => (
-  sdeBasis === 'weighted' ? wtdSDE(years) : recentSDE(years)
+const fairMarketSde = (years, sdeBasis, lookback) => (
+  sdeBasis === 'weighted' ? wtdSDE(years, lookback) : recentSDE(years)
 );
 
 function numOr(v, fallback) {
@@ -199,7 +199,7 @@ function loanContext(state) {
   const invVal = pn(su.invVal);
   const storedPrice = pn(su.marketPrice);
   const basisKey = state.sdeBasis === 'weighted' ? 'weighted' : 'recent';
-  const grossBasis = fairMarketSde(state.years, basisKey);
+  const grossBasis = fairMarketSde(state.years, basisKey, state.lookback);
   const automaticPrice = grossBasis > 0 ? grossBasis * DEFAULT_PRICE_MULTIPLE : 0;
   const marketPrice = storedPrice > 0 ? storedPrice : automaticPrice;
   const marketPriceSource = storedPrice > 0 ? 'saved' : (automaticPrice > 0 ? 'auto' : 'none');
@@ -270,7 +270,7 @@ function listedMultiples(state) {
 
 function automaticMarketPrice(state) {
   const basisKey = state?.sdeBasis === 'weighted' ? 'weighted' : 'recent';
-  const sde = fairMarketSde(state?.years, basisKey);
+  const sde = fairMarketSde(state?.years, basisKey, state?.lookback);
   return sde > 0 ? sde * DEFAULT_PRICE_MULTIPLE : 0;
 }
 
@@ -283,7 +283,7 @@ function workingMarketPrice(state) {
 function marketPriceDrift(state) {
   const stored = pn(state?.su?.marketPrice);
   const basisKey = state?.sdeBasis === 'weighted' ? 'weighted' : 'recent';
-  const sde = fairMarketSde(state?.years, basisKey);
+  const sde = fairMarketSde(state?.years, basisKey, state?.lookback);
   if (!(stored > 0) || !(sde > 0)) return null;
   if (listedMultiples(state).some(m => Math.abs(stored - sde * m) <= 1)) return null;
   return { stored, sde, multiple: stored / sde };
@@ -731,9 +731,11 @@ function buildDealReport(state, options = {}) {
   const safe = state || {};
   const years = Array.isArray(safe.years) ? safe.years.filter(y => !isYtdYear(y)) : [];
   const basisKey = safe.sdeBasis === 'weighted' ? 'weighted' : 'recent';
-  const rawWeighted = wtdSDE(years);
+  const rawWeighted = wtdSDE(years, safe.lookback);
   const rawRecent = recentSDE(years);
-  const rawBasis = fairMarketSde(years, basisKey);
+  const rawBasis = fairMarketSde(years, basisKey, safe.lookback);
+  const weightedCount = Math.min(years.length, lookbackCap(safe.lookback));
+  const mostRecentYear = inferMostRecentYear(years, null);
   const buyerSalary = pn(safe.buyerSalary);
   const afterSalary = rawBasis - buyerSalary;
   const ctx = loanContext(safe);
@@ -821,7 +823,9 @@ function buildDealReport(state, options = {}) {
     summary,
     sde: {
       rawWeighted, rawRecent, rawBasis, afterSalary, buyerSalary, hasSalary, basisKey, basisName,
+      weightPhrase: weightPhrase(weightedCount),
     },
+    mostRecentYear,
     spread,
     salaryNote: hasSalary
       ? `${basisName} SDE of ${fmtMoney(rawBasis)} is before the ${fmtMoney(buyerSalary)} buyer salary. Year-by-year DSCR uses that before-salary SDE. Buyer cash flow uses ${fmtMoney(afterSalary)} after the salary.`

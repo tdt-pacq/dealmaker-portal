@@ -5,19 +5,27 @@ import './dealReport.css';
 
 const neg = v => typeof v === 'string' && (v.startsWith('-') || v.startsWith('('));
 
-function Table({ columns, rows }) {
+function RecentTag({ show }) {
+  if (!show) return null;
+  return <span className="az-recent-tag">Most recent</span>;
+}
+
+function Table({ columns, rows, mostRecentYear }) {
+  const tagged = value => mostRecentYear != null && String(value) === String(mostRecentYear);
   return (
     <div className="deal-report-table-wrap">
       <table>
         <thead>
           <tr>
-            {columns.map(col => <th key={col}>{col}</th>)}
+            {columns.map((col, i) => (
+              <th key={`${col}-${i}`}>{col}<RecentTag show={tagged(col)} /></th>
+            ))}
           </tr>
         </thead>
         <tbody>
           {rows.map(row => (
             <tr key={row.label} className={row.isSde ? 'deal-report-sde' : undefined}>
-              <td>{row.label}</td>
+              <td>{row.label}<RecentTag show={tagged(row.label)} /></td>
               {row.cells.map((cell, i) => (
                 <td key={i} className={neg(cell) ? 'num-neg' : undefined}>{cell}</td>
               ))}
@@ -214,7 +222,7 @@ export default function DealReportView({ report, onDownload, downloading, downlo
               {report.spread.groups.length > 1 && (
                 <div className="deal-report-table-title">{idx === 0 ? 'Historical years' : 'Historical years, continued'}</div>
               )}
-              <Table columns={['Metric', ...group.columns]} rows={group.rows} />
+              <Table columns={['Metric', ...group.columns]} rows={group.rows} mostRecentYear={report.mostRecentYear} />
             </div>
           ))}
           {report.spread.ytd && (
@@ -224,7 +232,7 @@ export default function DealReportView({ report, onDownload, downloading, downlo
             </>
           )}
           <p className="deal-report-note">
-            Weighted average SDE {fmtMoney(report.sde.rawWeighted)}
+            Weighted average SDE {fmtMoney(report.sde.rawWeighted)}{report.sde.weightPhrase ? ` ${report.sde.weightPhrase}` : ''}
             {' · '}Most recent SDE {fmtMoney(report.sde.rawRecent)}
             {report.spread.ytd?.annualizedSde != null ? ` · Annualized YTD SDE ${fmtMoney(report.spread.ytd.annualizedSde)} (before buyer salary)` : ''}
             {' · '}Valuation basis: {report.sde.basisName} {fmtMoney(report.sde.rawBasis)}
@@ -271,6 +279,7 @@ export default function DealReportView({ report, onDownload, downloading, downlo
                   <Table
                     key={chunk}
                     columns={['Metric', 'Industry', ...slice.map(y => String(y.year))]}
+                    mostRecentYear={report.mostRecentYear}
                     rows={[
                       {
                         label: 'Gross margin',
@@ -335,6 +344,7 @@ export default function DealReportView({ report, onDownload, downloading, downlo
           )}
           <Table
             columns={['Year', 'SDE (before salary)', 'Annual debt service', 'DSCR', 'Assessment']}
+            mostRecentYear={report.mostRecentYear}
             rows={report.dscr.rows.map(row => ({
               label: row.year,
               cells: [fmtMoney(row.sde), row.annualDebtService > 0 ? fmtMoney(row.annualDebtService) : '—', row.ratio == null ? '—' : row.ratio.toFixed(2), row.assessment],

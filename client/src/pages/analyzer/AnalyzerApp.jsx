@@ -18,6 +18,7 @@ import industryBenchmarks from '../../../../shared/industryBenchmarks.cjs';
 import { IndustryExtraSections, IndustryReviewExtras } from './IndustryExtras.jsx';
 import DealReportView from './DealReportView.jsx';
 import { buildDealReport, computeNetProceeds, buildNlb, workingMarketPrice, marketPriceDrift, stressPrices, maxPriceForEarnings } from '@shared/dealReport.mjs';
+import { priorCalendarYear, weightPhrase, lookbackCap, applyYearWindow, migrateDealYears } from '@shared/dealYears.mjs';
 
 if (!firebase.apps.length) {
   firebase.initializeApp({
@@ -39,7 +40,10 @@ const fmtD = (n, d=0) => {
   const s = Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
   return v < 0 ? `-$${s}` : `$${s}`;
 };
-const curYear = new Date().getFullYear();
+const isRecentCol = (year, mostRecent) => (
+  mostRecent != null && mostRecent !== '' && String(year).toUpperCase() !== 'YTD' && Number(year) === Number(mostRecent)
+);
+const RecentTag = ({ show }) => show ? <span className="az-recent-tag">Most recent</span> : null;
 
 /* ── YTD annualization helpers ─────────────────────────────────────────────── */
 // Returns months elapsed from a "YYYY-MM" string (1–11; 12 = full year, treated as-is)
@@ -81,13 +85,13 @@ const annYTDSDE = (ytdData, ytdThrough) => {
 // average) — the same number that column shows — and do not subtract this salary.
 const resolveSDE = (state) => {
   const buyerSalary = pn(state.buyerSalary);
-  const rawWt  = wtdSDE(state.years);
+  const rawWt  = wtdSDE(state.years, state.lookback);
   const rawRec = recentSDE(state.years);
   const rawAnn = (state.ytdEnabled && state.ytdThrough) ? annYTDSDE(state.ytdData, state.ytdThrough) : 0;
   // Market price uses Weighted Avg or Most Recent completed tax year only.
   // YTD is trend-only — never a valuation basis (legacy 'ytd' basis falls back to recent).
   const basisKey = state.sdeBasis === 'weighted' ? 'weighted' : 'recent';
-  const rawBasis = fairMarketSde(state.years, basisKey);
+  const rawBasis = fairMarketSde(state.years, basisKey, state.lookback);
   const wt  = rawWt - buyerSalary;
   const rec = rawRec - buyerSalary;
   const ann = rawAnn ? rawAnn - buyerSalary : 0;
@@ -115,19 +119,22 @@ const SPREAD_ROWS = [
   ["Seller's Discretionary Earnings",y=>calcSDE(y).sde,true],
 ];
 
-const FinancialSpreadTable = ({years, ytdThrough=''}) => {
+const FinancialSpreadTable = ({years, ytdThrough='', mostRecentYear=null}) => {
   const months = ytdMonthsFromStr(ytdThrough);
+  const wide = years.filter(y => !isYtdYear(y)).length > 3;
   return (
-  <table style={{width:'100%',fontSize:11,borderCollapse:'collapse'}}>
+  <div className="az-hscroll">
+  <table className="az-spread-table" style={{width:'100%', minWidth: wide ? 180 + years.length * 150 : undefined, fontSize:11, borderCollapse:'collapse'}}>
     <thead>
       <tr style={{borderBottom:'2px solid #e6dfd6'}}>
-        <th style={{textAlign:'left',padding:'5px 0',color:'#44403c',fontSize:10,textTransform:'uppercase',letterSpacing:'0.06em',fontWeight:600,width:'36%'}}>Metric</th>
+        <th style={{textAlign:'left',padding:'5px 0',color:'#44403c',fontSize:10,textTransform:'uppercase',letterSpacing:'0.06em',fontWeight:600,width:wide?180:'36%',minWidth:wide?180:undefined}}>Metric</th>
         {years.map((y,i)=>{
           const isYTD = isYtdYear(y);
           const hasAnn = isYTD && months > 0;
           return [
             <th key={'y'+i} style={{textAlign:'right',padding:'5px 8px',color:'#44403c',fontSize:10,textTransform:'uppercase',fontWeight:600}}>
               {isYTD && months > 0 ? `YTD (${months}mo)` : (isYTD ? 'YTD' : y.year)}
+              <RecentTag show={isRecentCol(y.year, mostRecentYear)} />
             </th>,
             hasAnn
               ? <th key={'y'+i+'ann'} style={{textAlign:'right',padding:'5px 8px',color:'#6d28d9',fontSize:9,fontWeight:600,textTransform:'uppercase',letterSpacing:'0.04em'}}>Ann.</th>
@@ -165,20 +172,26 @@ const FinancialSpreadTable = ({years, ytdThrough=''}) => {
       })}
     </tbody>
   </table>
+  </div>
   );
 };
 
 /* ── Default state ─────────────────────────────────── */
 const blankYear = yr => ({year:yr,entityType:'1120-S',revenue:'',cogs:'',opx:'',otherIncome:'',interest:'',taxes:'',depreciation:'',amortization:'',ownerComp:'',addBacks:[],rent:'',rentAdj:'',rentNormMode:'rule',rentNormMethod:'fmr',reIncluded:false,fairMarketRent:'',reNormValue:'',capRate:'',expanded:false});
-const initState = () => ({
+const blankBs = () => ({cash:'',ar:'',inv:'',ca:'',ta:'',ap:'',cl:'',tl:'',nw:'',capex:''});
+const initState = () => {
+  const mostRecentYear = priorCalendarYear();
+  const lookback = 3;
+  return {
   dealName:'', advisorName:'', ytdEnabled:false, ytdThrough:'',
-  years:[blankYear(curYear-3),blankYear(curYear-2),blankYear(curYear-1)],
+  mostRecentYear, lookback,
+  years:[blankYear(mostRecentYear-2),blankYear(mostRecentYear-1),blankYear(mostRecentYear)],
   ytdData:blankYear('YTD'),
   sdeBasis:'recent', customMults:[], dscrMin:1.25,
   loanRate:10.75, loanAmort:10, dpPct:10, reAmort:25,
   loanStructure:'7a', re504Rate:6.5, ppLoan:0, ppRate:7.5, ppAmort:10,
   su:{marketPrice:'',sellerFin:'',sfRate:'',sfAmort:'',reVal:'',wc:'',arVal:'',invVal:'',closing:15000},
-  bs:[{cash:'',ar:'',inv:'',ca:'',ta:'',ap:'',cl:'',tl:'',nw:'',capex:''},{cash:'',ar:'',inv:'',ca:'',ta:'',ap:'',cl:'',tl:'',nw:'',capex:''},{cash:'',ar:'',inv:'',ca:'',ta:'',ap:'',cl:'',tl:'',nw:'',capex:''}],
+  bs:[blankBs(),blankBs(),blankBs()],
   np:{gross:'',cash:'',ap:'',ltd:'',mortgage:'',commission:'10',legal:'',sbaFee:'',closingCosts:'',taxRate:'',customDeds:[]},
   nlb:{pct:20,nextSDE:''},
   ind:{name:'',naics:'',source:'',reportYear:'',grossMarginPct:'',cogsPct:'',preTaxProfitPct:'',netMarginPct:'',sdeMult:'',revenueMultPct:'',ebitMult:'',ebitdaMult:'',sdeMultUnder1M:'',sdeMult1to5M:'',sdeMultOver5M:'',ebitdaMultUnder1M:'',ebitdaMult1to5M:'',ebitdaMultOver5M:'',financialRatios:null,expertRatings:null,expertExpenses:null,expertBenchmarks:null,expertInsights:null},
@@ -186,8 +199,9 @@ const initState = () => ({
   seller:{askingPrice:'',contingencyPct:'10'},
   buyerSalary:'75000',
   notes:'',
+  yearArchive:{},
   _net:0,
-});
+};};
 
 const ANALYZER_DRAFT_KEY = 'analyzer_draft';
 
@@ -457,7 +471,7 @@ const RentNormBlock = ({yd, onChange, reVal=0}) => {
 const pctRev=(v,rev)=>rev>0?`${(v/rev*100).toFixed(1)}%`:'';
 const PctBadge=({v,rev})=>{ const p=pctRev(v,rev); return p?<span style={{fontSize:9,color:'#57534e',marginLeft:4}}>({p})</span>:null; };
 
-const YearSec = ({yd,onChange,onImport,reVal=0,yearEditable=true}) => {
+const YearSec = ({yd,onChange,onImport,reVal=0,yearEditable=true,mostRecentYear=null}) => {
   const c=calcSDE(yd);
   const set=(f,v)=>onChange({...yd,[f]:v});
   const addAB=()=>{const sid=Date.now();onChange({...yd,addBacks:[...(yd.addBacks||[]),{id:sid,sharedId:sid,label:'',amount:''}]});};
@@ -485,7 +499,7 @@ const YearSec = ({yd,onChange,onImport,reVal=0,yearEditable=true}) => {
               title="Tax year (completed return)"
             />
           ) : (
-            <span className="font-bold text-blue-300 text-base">{isYTD?'YTD':yd.year}</span>
+            <span className="font-bold text-blue-300 text-base">{isYTD?'YTD':yd.year}<RecentTag show={isRecentCol(yd.year, mostRecentYear)} /></span>
           )}
           <select className="input-field py-1.5" style={{fontSize:13,width:120}} value={yd.entityType}
             onClick={e=>e.stopPropagation()} onChange={e=>{e.stopPropagation();set('entityType',e.target.value);}}>
@@ -614,7 +628,7 @@ const Analysis = ({state,set,primeRate}) => {
             <span className="lbl">Selected SDE</span>
             <div className="text-2xl font-bold text-green-400 mono">{fmtD(base)}</div>
             <div className="text-sm text-gray-500 mt-1">
-              {basisKey==='weighted'?`Weighted Avg SDE (3×/2×/1×) ÷ 6`:`Most Recent SDE${recentYr?` (${recentYr.year})`:''}`}
+              {basisKey==='weighted'?`Weighted Avg SDE ${weightPhrase(Math.min(years.filter(y=>!isYtdYear(y)).length, lookbackCap(state.lookback)))}`:`Most Recent SDE${recentYr?` (${recentYr.year})`:''}`}
             </div>
             {buyerSalary>0&&(
               <div className="text-xs text-gray-600 mt-1">Buyer's salary {fmtD(buyerSalary)} is subtracted for coverage and cash flow ({fmtD(basis)}), not from this SDE multiple.</div>
@@ -666,6 +680,46 @@ const Analysis = ({state,set,primeRate}) => {
   );
 };
 
+function YearWindowControls({ state, set }) {
+  const lookback = state.lookback === 5 ? 5 : 3;
+  const [draft, setDraft] = useState(String(state.mostRecentYear ?? ''));
+  useEffect(() => { setDraft(String(state.mostRecentYear ?? '')); }, [state.mostRecentYear]);
+  const commitYear = raw => {
+    const digits = String(raw).replace(/\D/g, '').slice(0, 4);
+    setDraft(digits);
+    if (digits.length !== 4) return;
+    const year = Number(digits);
+    if (year < 1900 || year > 2100) return;
+    if (year === Number(state.mostRecentYear)) return;
+    set(applyYearWindow(state, year, lookback, { blankYear, blankBs }));
+  };
+  const pickLookback = lb => {
+    if (lb === lookback) return;
+    const year = Number(state.mostRecentYear);
+    if (!Number.isFinite(year)) return;
+    set(applyYearWindow(state, year, lb, { blankYear, blankBs }));
+  };
+  return (
+    <div className="az-year-controls">
+      <div className="field-group">
+        <span className="lbl">Most recent year</span>
+        <input className="input-field" inputMode="numeric" aria-label="Most recent year" value={draft} onChange={e => commitYear(e.target.value)} />
+      </div>
+      <div className="field-group">
+        <span className="lbl">Lookback</span>
+        <div className="az-seg" role="group" aria-label="Lookback">
+          {[3, 5].map(n => (
+            <button key={n} type="button" className="az-seg-btn" aria-pressed={lookback === n} onClick={() => pickLookback(n)}
+              style={{background:lookback===n?'#1d4ed8':'#f7f3ee',color:lookback===n?'#fff':'#57534e',border:'none',cursor:'pointer'}}>
+              {n} years
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ── Tab 1: Data Input ─────────────────────────────── */
 const T1 = ({state,set,primeRate,importTaxReturn}) => {
   // Sync add-backs (add/remove/relabel) across all sections — the 3 tax-return
@@ -710,16 +764,17 @@ const T1 = ({state,set,primeRate,importTaxReturn}) => {
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-lg font-bold text-white">Data Input &amp; Setup</h2>
-            <p className="text-xs text-gray-500">SDE + DSCR Analysis — 3-Year Tax Return Spread</p>
+            <p className="text-xs text-gray-500">SDE + DSCR Analysis — {state.lookback === 5 ? '5' : '3'}-Year Tax Return Spread</p>
           </div>
           <Tog on={state.ytdEnabled} set={v=>set({...state,ytdEnabled:v,ytdThrough:v?state.ytdThrough:'',sdeBasis:state.sdeBasis==='ytd'?'recent':state.sdeBasis})} label="YTD"/>
         </div>
+        <YearWindowControls state={state} set={set} />
         {hasDupYears&&(
           <div style={{marginBottom:12,padding:'10px 12px',background:'#fff7ed',border:'1px solid #b45309',borderRadius:6,fontSize:12,color:'#c2410c'}}>
-            Duplicate tax years detected. Edit the year labels so each completed return has a unique year — valuations use the most recent completed tax year, not YTD.
+            Duplicate tax years detected. Set Most recent year so each completed return keeps its own year — valuations use the most recent completed tax year, not YTD.
           </div>
         )}
-        {state.years.map((yd,i)=><YearSec key={'yr-'+i} yd={yd} onChange={yd=>upY(i,yd)} onImport={()=>importTaxReturn(i)} reVal={pn(state.su?.reVal)}/>)}
+        {state.years.map((yd,i)=><YearSec key={'yr-'+i} yd={yd} onChange={yd=>upY(i,yd)} onImport={()=>importTaxReturn(i)} reVal={pn(state.su?.reVal)} mostRecentYear={state.mostRecentYear} yearEditable={false}/>)}
         {state.ytdEnabled&&(()=>{
           const months=ytdMonthsFromStr(state.ytdThrough);
           const annSDE=months>0?annYTDSDE(state.ytdData,state.ytdThrough):0;
@@ -767,7 +822,7 @@ const T1 = ({state,set,primeRate,importTaxReturn}) => {
         {/* Financial Performance Spread */}
         <div className="card p-5" style={{marginBottom:20}}>
           <div style={{fontSize:14,fontWeight:800,color:'#292524',marginBottom:14}}>Financial Performance &amp; Seller's Discretionary Earnings</div>
-          <FinancialSpreadTable years={state.ytdEnabled?[...state.years,{...state.ytdData,year:'YTD'}]:state.years} ytdThrough={state.ytdEnabled?state.ytdThrough:''}/>
+          <FinancialSpreadTable years={state.ytdEnabled?[...state.years,{...state.ytdData,year:'YTD'}]:state.years} ytdThrough={state.ytdEnabled?state.ytdThrough:''} mostRecentYear={state.mostRecentYear}/>
         </div>
         {/* Advisor Notes */}
         <div style={{marginTop:20,padding:16,background:'#f7f3ee',borderRadius:8,border:'1px solid #e6dfd6'}}>
@@ -813,7 +868,7 @@ const T3 = ({state}) => {
   const base=[...years];
   if(ytdEnabled)base.push({...ytdData,year:'YTD'});
   const data=base.map(y=>{const c=calcSDE(y);return{year:String(y.year),ebitda:Math.max(0,c.ebitda),oc:Math.max(0,c.oc),ab:Math.max(0,c.ab),rent:c.rentAB,sde:c.sde};});
-  const wtd=wtdSDE(years), recent=recentSDE(years);
+  const wtd=wtdSDE(years, state.lookback), recent=recentSDE(years);
   const yearCards=data.filter(d=>d.year!=='YTD');
   const chartData=data;
   // Margin % chart data
@@ -824,10 +879,11 @@ const T3 = ({state}) => {
   return (
     <div>
       <h2 className="text-lg font-bold text-white mb-4">SDE Charts</h2>
-      <div className="grid grid-cols-4 gap-4 mb-4">
+      <div className={yearCards.length > 3 ? 'az-hscroll mb-4' : 'mb-4'}>
+      <div className={yearCards.length > 3 ? 'az-card-row' : 'grid grid-cols-4 gap-4'}>
         {yearCards.map((d,i)=>(
           <div key={'yc-'+i} className="card p-5">
-            <div className="text-base font-bold text-white mb-4">{d.year}</div>
+            <div className="text-base font-bold text-white mb-4">{d.year}<RecentTag show={isRecentCol(d.year, state.mostRecentYear)} /></div>
             <div className="space-y-3">
               <div className="flex justify-between items-center">
                 <span className="text-sm text-gray-400">EBITDA</span>
@@ -879,6 +935,7 @@ const T3 = ({state}) => {
             })()}
           </div>
         </div>
+      </div>
       </div>
       <div className="grid grid-cols-2 gap-4 mb-4">
         <div className="card p-4">
@@ -950,11 +1007,12 @@ const TRatios = ({state}) => {
       <h2 className="text-lg font-bold text-white mb-1">Financial Ratio Analysis</h2>
       <p style={{fontSize:12,color:'#44403c',marginBottom:20}}>Ratios marked — require Balance Sheet data (populate the Balance Sheet tab to unlock them).</p>
       <div className="card p-5">
-        <table style={{width:'100%',borderCollapse:'collapse'}}>
+        <div className="az-hscroll">
+        <table style={{width:'100%', minWidth: yearData.length > 3 ? 220 + yearData.length * 120 : undefined, borderCollapse:'collapse'}}>
           <thead>
             <tr style={{borderBottom:'2px solid #e6dfd6'}}>
               <th style={{textAlign:'left',fontSize:10,color:'#44403c',textTransform:'uppercase',letterSpacing:'0.06em',fontWeight:600,paddingBottom:8,width:'42%'}}>Ratio</th>
-              {yearData.map(d=><th key={d.year} style={{textAlign:'right',padding:'0 10px 8px',fontSize:10,color:'#44403c',textTransform:'uppercase',fontWeight:600}}>{d.year}</th>)}
+              {yearData.map(d=><th key={d.year} style={{textAlign:'right',padding:'0 10px 8px',fontSize:10,color:'#44403c',textTransform:'uppercase',fontWeight:600}}>{d.year}<RecentTag show={isRecentCol(d.year, state.mostRecentYear)} /></th>)}
             </tr>
           </thead>
           <tbody>
@@ -1001,6 +1059,7 @@ const TRatios = ({state}) => {
               fmt={v=>v==null?'—':v.toFixed(1)+'%'}/>
           </tbody>
         </table>
+        </div>
         {hasIndPct&&(
           <div style={{marginTop:16,padding:'10px 14px',background:'#f7f3ee',borderRadius:6,border:'1px solid #e6dfd6'}}>
             <div style={{fontSize:10,color:'#6d28d9',fontWeight:700,textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:6}}>Industry Avg — {ind.name||'Imported'}</div>
@@ -1021,7 +1080,7 @@ const TRatios = ({state}) => {
 /* ── Tab 4: Sources & Uses ─────────────────────────── */
 const T4 = ({state,set}) => {
   const {years,sdeBasis,customMults,loanRate,loanAmort,dpPct,reAmort,su,loanStructure,re504Rate,ppLoan,ppRate,ppAmort}=state;
-  const base=fairMarketSde(years, sdeBasis);
+  const base=fairMarketSde(years, sdeBasis, state.lookback);
   const mults=[2.5,3.0,3.5,...(customMults||[]).map(m=>parseFloat(m)).filter(m=>m>0)];
   const setSU=(f,v)=>set({...state,su:{...su,[f]:v}});
   const storedMp=pn(su.marketPrice);
@@ -1338,7 +1397,8 @@ const T5 = ({state,set,primeRate}) => {
             <div className="text-xs text-gray-500 mb-2">Blended {blended5}yr term · {rePct.toFixed(0)}% RE × {reAmort||25}yr + {(100-rePct).toFixed(0)}% biz × {loanAmort}yr{sfAnn>0?` + ${fmtD(sfPmt)}/mo seller note`:''}</div>
           )}
           {ppMo5>0&&<div className="text-xs text-gray-500 mb-2">+ {fmtD(ppMo5)}/mo pari passu ({ppAmort}yr @ {ppRate}%) included in debt service</div>}
-          <div className="grid grid-cols-3 gap-3">
+          <div className={all.length > 3 ? 'az-hscroll' : ''}>
+          <div className={all.length > 3 ? 'az-dscr-row' : 'grid grid-cols-3 gap-3'}>
             {all.map((yd,i)=>{
               const c=calcSDE(yd), sde=c.sde;
               const dscr=dealAnn>0?sde/dealAnn:0;
@@ -1348,7 +1408,7 @@ const T5 = ({state,set,primeRate}) => {
               return (
                 <div key={`dscr-${i}`} className={`card p-4 ${dbg}`}>
                   <div className="flex items-center justify-between mb-3">
-                    <span className="font-bold text-white text-base">{yd.year}</span>
+                    <span className="font-bold text-white text-base">{yd.year}<RecentTag show={isRecentCol(yd.year, state.mostRecentYear)} /></span>
                     <div className="text-right"><div className="text-xs text-gray-400">{yd.year} SDE</div><div className={`mono font-bold ${sde>=0?'text-green-400':'text-red-400'}`}>{fmtD(sde)}</div></div>
                   </div>
                   <div className="space-y-2 text-xs">
@@ -1367,9 +1427,11 @@ const T5 = ({state,set,primeRate}) => {
               );
             })}
           </div>
+          </div>
         </div>
       ):(
-        <div className="grid grid-cols-3 gap-3 mb-4">
+        <div className={all.length > 3 ? 'az-hscroll mb-4' : 'mb-4'}>
+        <div className={all.length > 3 ? 'az-dscr-row' : 'grid grid-cols-3 gap-3'}>
           {all.map((yd,i)=>{
             const c=calcSDE(yd), sde=c.sde;
             const mp=maxForYear(sde);
@@ -1378,7 +1440,7 @@ const T5 = ({state,set,primeRate}) => {
             return (
               <div key={`dscr2-${i}`} className={`card p-4 ${dbg}`}>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="font-bold text-white text-base">{yd.year}</span>
+                  <span className="font-bold text-white text-base">{yd.year}<RecentTag show={isRecentCol(yd.year, state.mostRecentYear)} /></span>
                   <div className="text-right"><div className="text-xs text-gray-400">{yd.year} SDE before salary</div><div className={`mono font-bold ${sde>=0?'text-green-400':'text-red-400'}`}>{fmtD(sde)}</div></div>
                 </div>
                 <div className="space-y-2 text-xs">
@@ -1393,6 +1455,7 @@ const T5 = ({state,set,primeRate}) => {
               </div>
             );
           })}
+        </div>
         </div>
       )}
       <div className="card p-4 mb-4" style={{borderColor:'#e8cfc3'}}>
@@ -1445,7 +1508,7 @@ const T5 = ({state,set,primeRate}) => {
 /* ── Tab 6: Balance Sheet ──────────────────────────── */
 const T6 = ({state,set,importBalanceSheet}) => {
   const bsArr=state.bs;
-  const setBS=(yi,f,v)=>{const nb=[...bsArr];nb[yi]={...nb[yi],[f]:v};set({...state,bs:nb});};
+  const setBS=(yi,f,v)=>{const nb=state.years.map((_,i)=>bsArr[i]?{...bsArr[i]}:blankBs());nb[yi]={...nb[yi],[f]:v};set({...state,bs:nb});};
   const assetFields=[['cash','Cash'],['ar','Accounts Receivable'],['inv','Inventory'],['ca','Total Current Assets'],['ta','Total Assets']];
   const liabFields=[['ap','Accounts Payable'],['cl','Total Current Liabilities'],['tl','Total Liabilities'],['nw','Net Worth / Equity'],['capex','Capital Expenditures']];
   const ratioRow=(label,vals)=>(
@@ -1465,11 +1528,12 @@ const T6 = ({state,set,importBalanceSheet}) => {
     <div>
       <h2 className="text-lg font-bold text-white mb-4">Balance Sheet</h2>
       <div className="card p-4 mb-4">
-        <div style={{display:'grid',gridTemplateColumns:'180px repeat(3, 1fr)',gap:'0 12px'}}>
+        <div className="az-hscroll">
+        <div style={{display:'grid',gridTemplateColumns:state.years.length>3?`180px repeat(${state.years.length}, minmax(132px, 1fr))`:'180px repeat(3, 1fr)',gap:'0 12px',minWidth:state.years.length>3?180+state.years.length*148:undefined}}>
           <div/>
           {state.years.map((y,i)=>(
             <div key={i} style={{textAlign:'center',paddingBottom:8,borderBottom:'1px solid #e6dfd6',marginBottom:8}}>
-              <div style={{fontWeight:700,color:'#1d4ed8',fontSize:13,marginBottom:4}}>{y.year}</div>
+              <div style={{fontWeight:700,color:'#1d4ed8',fontSize:13,marginBottom:4}}>{y.year}<RecentTag show={isRecentCol(y.year, state.mostRecentYear)} /></div>
               <button onClick={()=>importBalanceSheet(i)} style={{fontSize:10,padding:'3px 8px',background:'rgba(255,255,255,0.94)',color:'#57534e',border:'1px solid #e4dcd2',borderRadius:4,cursor:'pointer'}}> Import PDF</button>
             </div>
           ))}
@@ -1485,13 +1549,15 @@ const T6 = ({state,set,importBalanceSheet}) => {
             ...bsArr.map((bs,i)=><div key={f+i}><NI value={bs[f]} onChange={v=>setBS(i,f,v)}/></div>)
           ])}
         </div>
+        </div>
       </div>
       <div className="card p-4">
         <h3 className="text-sm font-bold text-gray-300 mb-3">Benchmark Ratios</h3>
-        <table className="w-full">
+        <div className="az-hscroll">
+        <table className="w-full" style={{minWidth:state.years.length>3?160+state.years.length*110:undefined}}>
           <thead><tr className="border-b border-gray-700">
             <th style={{textAlign:'left',fontSize:11,color:'#44403c',fontWeight:600,paddingBottom:6,width:'40%'}}>Metric</th>
-            {state.years.map((y,i)=><th key={i} style={{textAlign:'right',fontSize:11,color:'#1d4ed8',fontWeight:700,paddingBottom:6,paddingLeft:8}}>{y.year}</th>)}
+            {state.years.map((y,i)=><th key={i} style={{textAlign:'right',fontSize:11,color:'#1d4ed8',fontWeight:700,paddingBottom:6,paddingLeft:8}}>{y.year}<RecentTag show={isRecentCol(y.year, state.mostRecentYear)} /></th>)}
           </tr></thead>
           <tbody>
             {ratioRow('Days Receivables',ratios.map(r=>r.dAR>0?r.dAR.toFixed(1)+' d':'—'))}
@@ -1502,6 +1568,7 @@ const T6 = ({state,set,importBalanceSheet}) => {
             {ratioRow('Net Worth Chg',ratios.map(r=>r.nwChg!==null?fmtD(r.nwChg):'—'))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );
@@ -1588,11 +1655,12 @@ const TIndustry = ({state,set,importIndustryReport}) => {
       {/* Income Comparison */}
       <div className="card p-4 mb-4">
         <h3 className="text-sm font-bold text-gray-300 mb-3">Income Statement Comparison</h3>
-        <table className="w-full">
+        <div className="az-hscroll">
+        <table className="w-full" style={{minWidth:years.length>3?280+years.length*110:undefined}}>
           <thead><tr className="border-b border-gray-700">
             <th style={{textAlign:'left',fontSize:10,color:'#44403c',fontWeight:600,paddingBottom:6,width:'30%'}}>Metric</th>
             <th style={{textAlign:'right',fontSize:10,color:'#6d28d9',fontWeight:700,paddingBottom:6,paddingLeft:8,width:'17%'}}>Industry Avg</th>
-            {years.map((y,i)=><th key={i} style={{textAlign:'right',fontSize:10,color:'#1d4ed8',fontWeight:700,paddingBottom:6,paddingLeft:8,width:'17%'}}>{y.year}</th>)}
+            {years.map((y,i)=><th key={i} style={{textAlign:'right',fontSize:10,color:'#1d4ed8',fontWeight:700,paddingBottom:6,paddingLeft:8,width:years.length>3?undefined:'17%'}}>{y.year}<RecentTag show={isRecentCol(y.year, state.mostRecentYear)} /></th>)}
           </tr></thead>
           <tbody>
             {row('Gross Margin %',ind.grossMarginPct,actuals.map(a=>a.grossMarginPct))}
@@ -1602,6 +1670,7 @@ const TIndustry = ({state,set,importIndustryReport}) => {
             {row('Net Income %',ind.netMarginPct,actuals.map(a=>a.netMarginPct))}
           </tbody>
         </table>
+        </div>
         <div style={{fontSize:10,color:'#44403c',marginTop:8}}>▲ above benchmark · ▼ below benchmark · Industry Avg from imported report</div>
       </div>
 
@@ -3477,19 +3546,49 @@ const TABS=[
   {id:'report',label:'Deal Report',icon:'📄'},
 ];
 
+function migrateBs(d) {
+  if (d.bs && !Array.isArray(d.bs)) {
+    const o = d.bs;
+    d = { ...d, bs: [
+      { cash: o.cash || '', ar: o.ar || '', inv: o.inv || '', ca: o.ca || '', ta: o.ta || '', ap: o.ap || '', cl: o.cl || '', tl: o.tl || '', nw: o.nw || '', capex: o.capex || '' },
+      blankBs(), blankBs(),
+    ]};
+  }
+  return d;
+}
+function migrateBuyerSalary(d) {
+  if ((d.buyerSalary === undefined || d.buyerSalary === '') && d.seller?.buyerSalary) {
+    d = { ...d, buyerSalary: d.seller.buyerSalary };
+  }
+  return d;
+}
+function prepareDealState(raw) {
+  if (!raw || typeof raw !== 'object') return initState();
+  const step = migrateBuyerSalary(migrateBs({ ...raw }));
+  const ytdData = preserveRentModel({ ...(step.ytdData || blankYear('YTD')), year: 'YTD' });
+  const sdeBasis = step.sdeBasis === 'ytd' ? 'recent' : (step.sdeBasis || 'recent');
+  const source = { ...step, ytdData, sdeBasis };
+  if (Array.isArray(source.years)) source.years = uniquifyYears(source.years).map(preserveRentModel);
+  const stamped = migrateDealYears(source, { now: new Date(), blankYear, blankBs });
+  const stampedYears = uniquifyYears(stamped.years || []).map(preserveRentModel);
+  const fresh = initState();
+  return {
+    ...fresh,
+    ...stamped,
+    years: stampedYears.length ? stampedYears : fresh.years,
+    bs: Array.isArray(stamped.bs) && stamped.bs.length ? stamped.bs : fresh.bs,
+    ytdData,
+    sdeBasis,
+    mostRecentYear: stamped.mostRecentYear ?? fresh.mostRecentYear,
+    lookback: stamped.lookback === 5 ? 5 : 3,
+    yearArchive: stamped.yearArchive || {},
+    _net: 0,
+  };
+}
+
 function App() {
   const [tab,setTab]=useState('dashboard');
-  const [state,setState]=useState(()=>{
-    const draft=loadDraft();
-    if(!draft) return initState();
-    const merged={...initState(),...draft,_net:0};
-    return {
-      ...merged,
-      years:uniquifyYears(Array.isArray(merged.years)?merged.years:initState().years).map(preserveRentModel),
-      ytdData:preserveRentModel({...(merged.ytdData||blankYear('YTD')), year:'YTD'}),
-      sdeBasis:merged.sdeBasis==='ytd'?'recent':(merged.sdeBasis||'recent'),
-    };
-  });
+  const [state,setState]=useState(()=>prepareDealState(loadDraft()));
   const [showLoad,setShowLoad]=useState(false);
   const [saveStatus,setSaveStatus]=useState('idle');
   const [statusNote,setStatusNote]=useState('');
@@ -3561,22 +3660,9 @@ function App() {
       })
       .catch(()=>{});
   },[]);
-  const migrateBs=d=>{if(d.bs&&!Array.isArray(d.bs)){const o=d.bs;d={...d,bs:[{cash:o.cash||'',ar:o.ar||'',inv:o.inv||'',ca:o.ca||'',ta:o.ta||'',ap:o.ap||'',cl:o.cl||'',tl:o.tl||'',nw:o.nw||'',capex:o.capex||''},{cash:'',ar:'',inv:'',ca:'',ta:'',ap:'',cl:'',tl:'',nw:'',capex:''},{cash:'',ar:'',inv:'',ca:'',ta:'',ap:'',cl:'',tl:'',nw:'',capex:''}]};}return d;};
   // Older saved deals stored buyer's salary under seller.buyerSalary (Seller Reality Check tab only).
-  // Carry that value into the new global state.buyerSalary field instead of overwriting it with the $75,000 default.
-  const migrateBuyerSalary=d=>{if((d.buyerSalary===undefined||d.buyerSalary==='')&&d.seller?.buyerSalary){d={...d,buyerSalary:d.seller.buyerSalary};}return d;};
-  // Repair saved deals: unique tax-year labels, YTD forced to 'YTD', valuation basis never 'ytd'.
-  const migrateYears=d=>{
-    const years=uniquifyYears(Array.isArray(d.years)?d.years:initState().years).map(preserveRentModel);
-    const ytdData=preserveRentModel({...(d.ytdData||blankYear('YTD')), year:'YTD'});
-    const sdeBasis=d.sdeBasis==='ytd'?'recent':(d.sdeBasis||'recent');
-    return {...d, years, ytdData, sdeBasis};
-  };
-  const migrateDeal=d=>migrateYears(migrateBuyerSalary(migrateBs(d)));
-  const hydrateDeal=data=>{
-    data=migrateDeal(stripDealMeta(data));
-    return {...initState(),...data,_net:0};
-  };
+  // prepareDealState carries that value and the old single balance-sheet object forward.
+  const hydrateDeal=data=>prepareDealState(stripDealMeta(data||{}));
   const flashUpdated=name=>{
     setStatusNote(name||'someone else');
     setSaveStatus('updated');
@@ -3926,19 +4012,35 @@ function App() {
     input.click();
   };
   const applyReview=confirmed=>{
+    const fitImportYear=(prev, detected)=>{
+      const n=Number(detected);
+      if(!Number.isFinite(n)||n<1900||n>2100) return prev;
+      const years=prev.years||[];
+      const hasFigures=years.some(y=>pn(y.revenue)||calcSDE(y).sde);
+      const inWindow=years.some(y=>Number(y.year)===n);
+      const lookback=prev.lookback===5?5:3;
+      if(!hasFigures) return applyYearWindow(prev, n, lookback, {blankYear, blankBs});
+      if(inWindow) return prev;
+      const recent=Number(prev.mostRecentYear)||Math.max(...years.map(y=>Number(y.year)||0));
+      if(n>recent) return applyYearWindow(prev, n, lookback, {blankYear, blankBs});
+      if(lookback===3 && n>=recent-4) return applyYearWindow(prev, recent, 5, {blankYear, blankBs});
+      return prev;
+    };
     const applyIncome=(prev,inc,clickedIdx)=>{
-      // Route extracted tax-year data into the matching year slot when possible,
-      // so importing a 2023 return into the wrong row doesn't create duplicate labels.
+      // An empty deal takes the detected tax year as its most recent year.
+      // A return that is already in the window fills that column. A newer
+      // return moves the window forward. Data stays on its calendar year.
       const extractedYear=inc.year!=null&&inc.year!==''?String(inc.year).replace(/[^\d]/g,'').slice(0,4):'';
+      const fitted=fitImportYear(prev, extractedYear);
       let yi=clickedIdx;
       if(extractedYear){
-        const matchIdx=prev.years.findIndex(y=>String(y.year)===extractedYear);
+        const matchIdx=fitted.years.findIndex(y=>String(y.year)===extractedYear);
         if(matchIdx>=0) yi=matchIdx;
       }
-      const years=[...prev.years];
-      const y=years[yi];
+      if(!fitted.years[yi]) yi=Math.max(0, fitted.years.length-1);
+      const years=[...fitted.years];
+      const y=years[yi]||blankYear(extractedYear||fitted.mostRecentYear);
       const importedRent=inc.rent!=null?rentFieldsFromImport(inc.rent):null;
-      // Auto-add/update owner payroll tax addback if ownerComp was extracted
       let newABs=[...(y.addBacks||[])];
       const newOC=inc.ownerComp??y.ownerComp;
       const ocVal=pn(newOC);
@@ -3948,9 +4050,13 @@ function App() {
         if(idx>=0){newABs[idx]={...newABs[idx],amount:taxAmt};}
         else{const sid=Date.now();newABs.push({id:sid,sharedId:sid,label:'Owner payroll tax (7.65%)',amount:taxAmt});}
       }
+      const slotHasFigures=pn(y.revenue)||calcSDE(y).sde;
+      const nextYear=extractedYear && String(y.year)!==extractedYear && !slotHasFigures
+        ? (Number(extractedYear)||y.year)
+        : y.year;
       years[yi]={...y,
         entityType:inc.entityType||y.entityType,
-        year:extractedYear?(Number(extractedYear)||y.year):y.year,
+        year:nextYear,
         revenue:inc.revenue??y.revenue,
         cogs:inc.cogs??y.cogs,
         otherIncome:inc.otherIncome??y.otherIncome,
@@ -3963,20 +4069,21 @@ function App() {
         ...(importedRent||{rent:y.rent,rentAdj:y.rentAdj}),
         addBacks:newABs,
       };
-      return {years:uniquifyYears(years), targetIdx:yi};
+      const labeled=uniquifyYears(years);
+      const maxYear=Math.max(...labeled.map(row=>Number(row.year)||0));
+      const mostRecent=labeled.some(row=>Number(row.year)===Number(fitted.mostRecentYear))?fitted.mostRecentYear:maxYear;
+      return {state:{...fitted, years:labeled, mostRecentYear:mostRecent}, targetIdx:yi};
     };
     if(reviewData.type==='combined'){
       setState(prev=>{
-        const {years,targetIdx}=applyIncome(prev,confirmed.income,reviewData.yearIndex);
-        const newBS=[...prev.bs];
-        newBS[targetIdx]={...newBS[targetIdx],...Object.fromEntries(Object.entries(confirmed.balance).filter(([,v])=>v!==null&&v!==''))};
-        return {...prev,years,bs:newBS};
+        const {state:next,targetIdx}=applyIncome(prev,confirmed.income,reviewData.yearIndex);
+        const newBS=[...(next.bs||[])];
+        while(newBS.length<next.years.length) newBS.push(blankBs());
+        newBS[targetIdx]={...(newBS[targetIdx]||blankBs()),...Object.fromEntries(Object.entries(confirmed.balance).filter(([,v])=>v!==null&&v!==''))};
+        return {...next,bs:newBS};
       });
     } else if(reviewData.type==='income'){
-      setState(prev=>{
-        const {years}=applyIncome(prev,confirmed,reviewData.yearIndex);
-        return {...prev,years};
-      });
+      setState(prev=>applyIncome(prev,confirmed,reviewData.yearIndex).state);
     } else if(reviewData.type==='industry'){
       setState(prev=>({...prev,ind:{...prev.ind,...Object.fromEntries(Object.entries(confirmed).filter(([,v])=>v!==null&&v!==''))}}));
     } else {

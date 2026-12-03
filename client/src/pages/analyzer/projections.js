@@ -129,7 +129,7 @@ export function isScenarioEdited(projections) {
  */
 export function fairMarketMultiple(state) {
   const basisKey = state?.sdeBasis === 'weighted' ? 'weighted' : 'recent';
-  const basisSde = fairMarketSde(state?.years, basisKey);
+  const basisSde = fairMarketSde(state?.years, basisKey, state?.lookback);
   const marketPrice = pn(state?.su?.marketPrice);
   if (marketPrice > 0 && basisSde > 0) {
     return { multiple: marketPrice / basisSde, source: 'market', basisKey, basisSde };
