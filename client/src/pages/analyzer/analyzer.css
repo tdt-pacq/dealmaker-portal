@@ -486,6 +486,7 @@
 
 /* ── Projections tab ───────────────────────────────── */
 #analyzer-root .az-collateral {
+  margin-top: var(--gap-section);
   margin-bottom: var(--gap-section);
 }
 #analyzer-root .az-collateral-head {

@@ -872,9 +872,6 @@ const T2 = ({state, set}) => {
   return (
     <div>
       <h2 className="text-lg font-bold text-white mb-4">Dashboard</h2>
-      {!(import.meta.env.DEV && typeof window !== 'undefined' && window.__ANALYZER_PREVIEW__?.hideCollateral) && (
-        <CollateralGapCard state={state} set={set} />
-      )}
       <div className="grid grid-cols-2 gap-4">
         {charts.map(ch=>(
           <div key={ch.k} className="card p-4">
@@ -883,6 +880,9 @@ const T2 = ({state, set}) => {
           </div>
         ))}
       </div>
+      {!(import.meta.env.DEV && typeof window !== 'undefined' && window.__ANALYZER_PREVIEW__?.hideCollateral) && (
+        <CollateralGapCard state={state} set={set} />
+      )}
     </div>
   );
 };
