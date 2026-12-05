@@ -84,6 +84,7 @@ function draw(doc, report, assets) {
   const page = { doc, y: TOP, index: 0 };
   masthead(page, report, assets);
   summary(page, report);
+  collateralBlock(page, report);
   const byId = Object.fromEntries(report.sections.map(s => [s.id, s]));
   if (byId.spread) financials(page, report, byId.spread);
   if (byId.fmv) valuation(page, report, byId.fmv);
@@ -216,6 +217,40 @@ function summary(page, report) {
     }
   });
   page.y += totalH + 12;
+}
+
+function collateralBlock(page, report) {
+  const gap = report.collateral;
+  if (!gap) return;
+  need(page, 28);
+  text(page, 'COLLATERAL GAP', ML, page.y, CW, { size: 8, font: 'Helvetica-Bold', color: COPPER });
+  page.y += 12;
+  if (gap.status !== 'checked') {
+    paragraph(page, 'Add asset values to check collateral. Real estate, inventory, and accounts receivable come from Sources & Uses. Equipment is entered on the collateral card and is not added to the loan.', 9);
+    return;
+  }
+  const flag = gap.flag === 'red' ? 'Red' : gap.flag === 'amber' ? 'Amber' : 'No flag';
+  const coverage = gap.coverage == null ? '—' : fmtPct(gap.coverage * 100, 1);
+  paragraph(page, `${flag}. ${gap.reason || 'The senior loan is inside the collateral limits.'} Senior loan ${fmtMoney(gap.seniorLoan)} (Sources & Uses bank loan, including real estate financing and any pari passu loan). Lendable collateral ${fmtMoney(gap.lendableCollateral)}. Airball ${fmtMoney(gap.airball)}. Coverage ${coverage}.`, 9);
+  table(page, fitColumns(['Asset', 'Value', 'Advance', 'Lendable'], 180), gap.lines.map(line => ({
+    label: line.label,
+    cells: [
+      fmtMoney(line.gross),
+      fmtPct(line.rate * 100, 0),
+      line.included ? fmtMoney(line.lendable) : 'Not included',
+    ],
+  })), '', true);
+  if (gap.airball > 0 && gap.ways) {
+    const ways = gap.ways;
+    paragraph(page, 'Ways to close the gap. These amounts are not applied to the deal. A standby seller note or more buyer equity replaces senior principal, and the financed guarantee fee shrinks with that principal. Additional real estate is collateral at the advance rate and is not added to the senior loan. A price reduction shrinks the SBA loan by the financed share of the price.', 8);
+    const wayRows = [
+      { label: 'Seller note on full standby', cells: [fmtMoney(ways.sellerNoteOnStandby)] },
+      { label: 'More buyer equity', cells: [fmtMoney(ways.buyerEquity)] },
+      { label: 'Additional real estate', cells: [ways.realEstate == null ? '—' : fmtMoney(ways.realEstate)] },
+      { label: 'Price reduction', cells: [ways.priceReduction == null ? '—' : fmtMoney(ways.priceReduction)] },
+    ];
+    table(page, fitColumns(['', 'Amount'], 280), wayRows, '', true);
+  }
 }
 
 function rowHeight(page, columns, row) {

@@ -17,7 +17,8 @@ import { fallbackSignInProvider, isAnalyzerUserAllowed } from './analyzerAccess.
 import industryBenchmarks from '../../../../shared/industryBenchmarks.cjs';
 import { IndustryExtraSections, IndustryReviewExtras } from './IndustryExtras.jsx';
 import DealReportView from './DealReportView.jsx';
-import { buildDealReport, computeNetProceeds, buildNlb, workingMarketPrice, marketPriceDrift, stressPrices, maxPriceForEarnings } from '@shared/dealReport.mjs';
+import { buildDealReport, collateralFromState, computeNetProceeds, buildNlb, workingMarketPrice, marketPriceDrift, stressPrices, maxPriceForEarnings } from '@shared/dealReport.mjs';
+import CollateralGapCard from './CollateralGapCard.jsx';
 import { priorCalendarYear, weightPhrase, lookbackCap, applyYearWindow, migrateDealYears } from '@shared/dealYears.mjs';
 
 if (!firebase.apps.length) {
@@ -200,8 +201,29 @@ const initState = () => {
   buyerSalary:'75000',
   notes:'',
   yearArchive:{},
+  collateral:{ffe:'',arTransfers:false,rates:{},thresholds:{}},
   _net:0,
 };};
+
+function readAnalyzerPreview() {
+  if (!import.meta.env.DEV) return null;
+  try {
+    const raw = window.__ANALYZER_PREVIEW__;
+    if (!raw || raw.token !== 'collateral-sample') return null;
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
+function collateralBadge(deal) {
+  try {
+    const flag = collateralFromState(deal).flag;
+    return flag === 'red' || flag === 'amber' ? flag : null;
+  } catch {
+    return null;
+  }
+}
 
 const ANALYZER_DRAFT_KEY = 'analyzer_draft';
 
@@ -841,7 +863,7 @@ const T1 = ({state,set,primeRate,importTaxReturn}) => {
 };
 
 /* ── Tab 2: Dashboard ──────────────────────────────── */
-const T2 = ({state}) => {
+const T2 = ({state, set}) => {
   const {years,ytdData,ytdEnabled}=state;
   const base=[...years];
   if(ytdEnabled)base.push({...ytdData,year:'YTD'});
@@ -850,6 +872,9 @@ const T2 = ({state}) => {
   return (
     <div>
       <h2 className="text-lg font-bold text-white mb-4">Dashboard</h2>
+      {!(import.meta.env.DEV && typeof window !== 'undefined' && window.__ANALYZER_PREVIEW__?.hideCollateral) && (
+        <CollateralGapCard state={state} set={set} />
+      )}
       <div className="grid grid-cols-2 gap-4">
         {charts.map(ch=>(
           <div key={ch.k} className="card p-4">
@@ -2916,12 +2941,17 @@ const T9 = ({state,narrative,narrativeStatus}) => {
 };
 
 /* ── Load Modal ────────────────────────────────────── */
-const LoadModal = ({onClose, onLoad, user}) => {
+const LoadModal = ({onClose, onLoad, user, previewDeals}) => {
   const [deals, setDeals] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [deleting, setDeleting] = React.useState(null);
 
   React.useEffect(()=>{
+    if (Array.isArray(previewDeals)) {
+      setDeals(previewDeals);
+      setLoading(false);
+      return undefined;
+    }
     const db = firebase.firestore();
     db.collection('deals').orderBy('_savedAt','desc').get()
       .then(snap=>{
@@ -2946,7 +2976,8 @@ const LoadModal = ({onClose, onLoad, user}) => {
   const rel = ts => {
     if(!ts) return '';
     try {
-      const secs = Math.floor((Date.now() - ts.toMillis())/1000);
+      const millis = typeof ts === 'number' ? ts : ts.toMillis();
+      const secs = Math.floor((Date.now() - millis)/1000);
       if(secs<60) return 'just now';
       if(secs<3600) return `${Math.floor(secs/60)}m ago`;
       if(secs<86400) return `${Math.floor(secs/3600)}h ago`;
@@ -2978,6 +3009,8 @@ const LoadModal = ({onClose, onLoad, user}) => {
                     {d._savedByName||d._savedBy||'Unknown'} &middot; {rel(d._savedAt)}
                   </div>
                 </div>
+                {collateralBadge(d)==='red' && <span className="az-collateral-badge az-collateral-badge-red">Airball</span>}
+                {collateralBadge(d)==='amber' && <span className="az-collateral-badge az-collateral-badge-amber">Amber</span>}
                 <button onClick={()=>onLoad(d)}
                   style={{background:'#C4592F',color:'#ffffff',border:'none',borderRadius:5,padding:'5px 12px',cursor:'pointer',fontSize:12,flexShrink:0}}>
                   Load
@@ -3587,9 +3620,10 @@ function prepareDealState(raw) {
 }
 
 function App() {
-  const [tab,setTab]=useState('dashboard');
-  const [state,setState]=useState(()=>prepareDealState(loadDraft()));
-  const [showLoad,setShowLoad]=useState(false);
+  const preview=useRef(readAnalyzerPreview()).current;
+  const [tab,setTab]=useState(preview?.tab || 'dashboard');
+  const [state,setState]=useState(()=>preview?.state ? prepareDealState(preview.state) : prepareDealState(loadDraft()));
+  const [showLoad,setShowLoad]=useState(!!preview?.openLibrary);
   const [saveStatus,setSaveStatus]=useState('idle');
   const [statusNote,setStatusNote]=useState('');
   const [conflict,setConflict]=useState(null);
@@ -3606,14 +3640,15 @@ function App() {
   const conflictRef=useRef(null);
   const dirtyRef=useRef(true);
   const [primeRate,setPrimeRate]=useState(null);
-  const [user,setUser]=useState(null);
-  const [authLoading,setAuthLoading]=useState(true);
+  const [user,setUser]=useState(preview ? { email:'preview@petersonacquisitions.com', displayName:'Preview' } : null);
+  const [authLoading,setAuthLoading]=useState(!preview);
   const [authDenied,setAuthDenied]=useState(false);
   const [extracting,setExtracting]=useState(false);
   const [reviewData,setReviewData]=useState(null);
   const [narrative,setNarrative]=useState('');
   const [narrativeStatus,setNarrativeStatus]=useState('idle');
   useEffect(()=>{
+    if(preview) return undefined;
     let alive = true;
     const unsub = firebase.auth().onAuthStateChanged(async u=>{
       if(!alive) return;
@@ -3772,6 +3807,7 @@ function App() {
   // Shared copy wins for a named deal once the advisor is signed in.
   // A failed read (offline) leaves the local draft in place.
   useEffect(()=>{
+    if(preview){setSyncReady(true);return;}
     if(!user){setSyncReady(false);return;}
     let cancelled=false;
     const draft=stateRef.current;
@@ -3801,6 +3837,7 @@ function App() {
   },[user]);
   // Live updates for the open deal. Resubscribe when the name changes.
   useEffect(()=>{
+    if(preview) return;
     if(!user||!syncReady) return;
     const name=state.dealName?.trim();
     if(!name) return;
@@ -3843,6 +3880,7 @@ function App() {
   },[user,syncReady,state.dealName]);
   // Autosave only after the startup read, and only when this draft is not the shared version.
   useEffect(()=>{
+    if(preview) return;
     if(!syncReady||!user) return;
     if(state===cleanStateRef.current) return;
     if(conflictRef.current) return;
@@ -4167,7 +4205,7 @@ function App() {
           </div>
         )}
         {tab==='input'&&<T1 state={state} set={setState} primeRate={primeRate} importTaxReturn={importTaxReturn}/>}
-        {tab==='dashboard'&&<T2 state={state}/>}
+        {tab==='dashboard'&&<T2 state={state} set={setState}/>}
         {tab==='sde'&&<T3 state={state}/>}
         {tab==='ratios'&&<TRatios state={state}/>}
         {tab==='sources'&&<T4 state={state} set={setState}/>}
@@ -4183,7 +4221,7 @@ function App() {
         {tab==='report'&&<T9 state={state} narrative={narrative} narrativeStatus={narrativeStatus}/>}
       </div>
       </div>
-      {showLoad&&<LoadModal onClose={()=>setShowLoad(false)} onLoad={load} user={user}/>}
+      {showLoad&&<LoadModal onClose={()=>setShowLoad(false)} onLoad={load} user={user} previewDeals={preview?.deals || null}/>}
       {extracting&&(
         <div style={{position:'fixed',inset:0,background:'rgba(48, 32, 22, 0.4)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:2000}}>
           <div style={{background:'rgba(255,255,255,0.92)',border:'1px solid #e6dfd6',borderRadius:10,padding:32,textAlign:'center'}}>
