@@ -13,6 +13,7 @@
  */
 
 import { weightedSum, lookbackCap, weightPhrase, inferMostRecentYear } from './dealYears.mjs';
+import { evaluateCollateral } from './collateral.mjs';
 
 const pn = s => { const n = parseFloat(String(s ?? '').replace(/[$,]/g, '')); return Number.isNaN(n) ? 0 : n; };
 const isPT = et => ['1120-S', '1065', 'Schedule C'].includes(et);
@@ -717,6 +718,29 @@ function buildNarrative(state, text) {
   return { hasFinancials: true, year: withData[0].year, text: text || '', kpis, charts, waterfall };
 }
 
+function collateralFromState(state) {
+  const safe = state || {};
+  const ctx = loanContext(safe);
+  const col = safe.collateral || {};
+  return evaluateCollateral({
+    seniorLoan: ctx.sbaLoan + ctx.ppLoan,
+    baseLoan: ctx.baseLoan,
+    closing: ctx.closing,
+    ppLoan: ctx.ppLoan,
+    downPaymentFraction: ctx.dp,
+    marketPrice: ctx.marketPrice,
+    assets: {
+      realEstate: ctx.reVal,
+      equipment: col.ffe,
+      inventory: ctx.invVal,
+      accountsReceivable: ctx.arVal,
+    },
+    arTransfers: col.arTransfers === true,
+    rates: col.rates,
+    thresholds: col.thresholds,
+  });
+}
+
 function formatPrepared(input) {
   if (!input) {
     return new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/New_York' });
@@ -739,6 +763,7 @@ function buildDealReport(state, options = {}) {
   const buyerSalary = pn(safe.buyerSalary);
   const afterSalary = rawBasis - buyerSalary;
   const ctx = loanContext(safe);
+  const collateral = collateralFromState(safe);
   const dscrMin = numOr(safe.dscrMin, 1.25);
   const hasSalary = buyerSalary > 0;
   const proceeds = computeNetProceeds(safe);
@@ -875,6 +900,7 @@ function buildDealReport(state, options = {}) {
     nlb,
     narrative,
     sections,
+    collateral,
   };
 }
 
@@ -884,5 +910,5 @@ export {
   rentNormalization, DEFAULT_PRICE_MULTIPLE,
   automaticMarketPrice, workingMarketPrice, marketPriceDrift,
   stressPrices, maxPriceForEarnings,
-  computeNetProceeds, buildNlb, buildDealReport, monthlyPayment,
+  computeNetProceeds, buildNlb, buildDealReport, collateralFromState, monthlyPayment,
 };
