@@ -77,6 +77,7 @@ test('Willow Ash PDF is letter size, numbered, and does not clip or invent the o
   assert.match(all, /1 \/ \d/);
   assert.match(pages[pages.length - 1].text, new RegExp(`${pages.length} \\/ ${pages.length}`));
   assert.match(all, /Market price/);
+  assert.match(all, /Add asset values to check collateral/);
   assert.equal(/\bLOI\b/.test(all), false);
   assert.equal(all.includes('Asking price'), false);
   // The old report's poisoned outcome.
