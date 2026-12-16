@@ -22,6 +22,7 @@ const {
   preparePageFiles,
   ratioStepBlocked,
 } = require('./industryRatioOcr');
+const { parseScheduleC } = require('../shared/scheduleC.cjs');
 
 const MAX_PAGES = 20;
 const OCR_CONCURRENCY = 2;
@@ -303,6 +304,22 @@ function completeFromImages(prompt, images, fetchImpl) {
   }, fetchImpl, 90000);
 }
 
+const EMPTY_BALANCE = {
+  cash: null, ar: null, inv: null, ca: null, ta: null, ap: null, cl: null, tl: null, nw: null,
+};
+
+function scheduleCJson(prompt, pdfText) {
+  const instructions = String(prompt || '');
+  if (isIndustryPrompt(instructions)) return null;
+  if (!/schedule c/i.test(instructions) || !/depreciation/i.test(instructions)) return null;
+  const income = parseScheduleC(pdfText);
+  if (!income) return null;
+  if (/"balance"/.test(instructions)) {
+    return JSON.stringify({ income, balance: EMPTY_BALANCE });
+  }
+  return JSON.stringify(income);
+}
+
 function gateIndustryResult(prompt, modelText) {
   if (!isIndustryPrompt(prompt)) return modelText;
   let parsed;
@@ -361,6 +378,8 @@ async function extractAnalyzerPdf(buffer, prompt, options = {}) {
     if (!pdfText) {
       throw fail(422, 'Could not extract text from PDF. The file may be scanned/image-only. Try a searchable PDF.');
     }
+    const scheduleC = scheduleCJson(prompt, pdfText);
+    if (scheduleC) return scheduleC;
     const modelText = await completeFromText(prompt, pdfText, fetchImpl, isIndustryPrompt(prompt) ? 4096 : 2048);
     return gateIndustryResult(prompt, modelText);
   }

@@ -359,6 +359,43 @@ test('image-only industry extraction that finds nothing returns a clear error', 
   );
 });
 
+test('a Schedule C text PDF is mapped from its own lines and does not call the model', async () => {
+  const { year2024Text } = require('../shared/scheduleCFixture.cjs');
+  let called = false;
+  const result = await extractAnalyzerPdf(Buffer.from('%PDF'), 'Extract Schedule C depreciation. Return "balance" too.', {
+    readPdfText: async () => ({ text: year2024Text(), numpages: 2 }),
+    fetchImpl: async () => { called = true; throw new Error('model should not be called'); },
+  });
+  const data = JSON.parse(result);
+  assert.equal(called, false);
+  assert.equal(data.income.entityType, 'Schedule C');
+  assert.equal(data.income.year, 2024);
+  assert.equal(data.income.revenue, 485000);
+  assert.equal(data.income.cogs, 132400);
+  assert.equal(data.income.opx, 241000);
+  assert.equal(data.income.depreciation, 18450);
+  assert.equal(data.income.interest, 0);
+  assert.equal(data.balance.cash, null);
+});
+
+test('an 1120-S return still goes to the model', async () => {
+  process.env.ANTHROPIC_API_KEY = 'test-key';
+  let called = false;
+  const result = await extractAnalyzerPdf(Buffer.from('%PDF'), 'Extract Schedule C depreciation. Return "balance" too.', {
+    readPdfText: async () => ({ text: 'Form 1120-S\n1c Balance 100,000\n21 Total deductions 40,000\n', numpages: 1 }),
+    fetchImpl: async () => {
+      called = true;
+      return {
+        ok: true,
+        json: async () => ({ content: [{ type: 'text', text: '{"income":{"entityType":"1120-S","revenue":100000},"balance":{}}' }] }),
+      };
+    },
+  });
+  assert.equal(called, true);
+  assert.equal(JSON.parse(result).income.entityType, '1120-S');
+  assert.equal(JSON.parse(result).income.revenue, 100000);
+});
+
 test('a text PDF with no text layer still tells the user to upload a searchable file', async () => {
   await assert.rejects(
     () => extractAnalyzerPdf(Buffer.from('%PDF'), TAX_PROMPT, {
