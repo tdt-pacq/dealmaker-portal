@@ -27,9 +27,18 @@ function initSchema() {
       password_hash TEXT NOT NULL,
       role         TEXT NOT NULL DEFAULT 'advisor',
       active       INTEGER NOT NULL DEFAULT 1,
+      email        TEXT,
       created_at   TEXT NOT NULL
     )
   `);
+
+  // Existing databases created before portal-to-analyzer custom tokens have no email.
+  try {
+    db.exec('ALTER TABLE users ADD COLUMN email TEXT');
+  } catch (_) { /* column already exists */ }
+  try {
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(lower(email)) WHERE email IS NOT NULL');
+  } catch (_) { /* index already exists */ }
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS discovery_reports (

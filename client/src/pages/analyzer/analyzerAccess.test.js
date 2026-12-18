@@ -2,8 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ALLOWED_SERVICE_EMAIL,
+  analyzerSessionUser,
   fallbackSignInProvider,
   isAnalyzerUserAllowed,
+  ownsSavedDeal,
+  portalIdentityEmail,
 } from './analyzerAccess.js';
 
 const user = (email, providers) => ({
@@ -47,4 +50,53 @@ test('fallback treats a password-only account as password', () => {
   assert.equal(fallbackSignInProvider(user('deal-engine@thedealteam.co', ['password'])), 'password');
   assert.equal(fallbackSignInProvider(user('a@thedealteam.co', ['google.com'])), 'google.com');
   assert.equal(fallbackSignInProvider(user('a@thedealteam.co', ['google.com', 'password'])), 'google.com');
+  assert.equal(fallbackSignInProvider(user('a@thedealteam.co', ['custom'])), 'custom');
+  assert.equal(fallbackSignInProvider({ email: '', providerData: [] }), '');
+});
+
+test('custom-token portal logins are allowed without a Google email', () => {
+  const portal = { email: null, uid: 'portal_user-robin', providerData: [] };
+  const claims = {
+    portalUser: true,
+    portalUserId: 'user-robin',
+    username: 'robin',
+    role: 'advisor',
+    displayName: 'Robin',
+    email: 'robin@petersonacquisitions.com',
+  };
+  assert.equal(isAnalyzerUserAllowed(portal, 'custom', claims), true);
+  assert.equal(isAnalyzerUserAllowed({ email: null, claims: { portalUser: true } }, 'custom'), true);
+  assert.equal(isAnalyzerUserAllowed(user('robin@petersonacquisitions.com', ['custom']), 'custom', {}), false);
+  assert.equal(isAnalyzerUserAllowed(user('outsider@gmail.com', ['custom']), 'custom', { portalUser: false }), false);
+
+  const session = analyzerSessionUser(portal, 'custom', claims);
+  assert.deepEqual(session, {
+    email: 'robin@petersonacquisitions.com',
+    displayName: 'Robin',
+    uid: 'portal_user-robin',
+    portalUser: true,
+  });
+});
+
+test('a mapped email wins and a blank email falls back to the portal username', () => {
+  assert.equal(portalIdentityEmail({ email: '  Robin@TheDealTeam.co ', username: 'robin' }), 'Robin@TheDealTeam.co');
+  assert.equal(portalIdentityEmail({ email: '', username: 'Robin' }), 'robin@petersonacquisitions.com');
+  assert.equal(portalIdentityEmail({ email: null, username: '' }), '');
+
+  const session = analyzerSessionUser(
+    { email: null, uid: 'portal_lee' },
+    'custom',
+    { portalUser: true, username: 'lee', displayName: 'Lee' },
+  );
+  assert.equal(session.email, 'lee@petersonacquisitions.com');
+  assert.equal(session.portalUser, true);
+  assert.equal(analyzerSessionUser(user('a@gmail.com', ['google.com']), 'google.com', { portalUser: true }), null);
+});
+
+test('deal ownership matches the identity email without caring about case', () => {
+  assert.equal(ownsSavedDeal('Robin@TheDealTeam.co', 'robin@thedealteam.co'), true);
+  assert.equal(ownsSavedDeal('robin@petersonacquisitions.com', 'robin@petersonacquisitions.com'), true);
+  assert.equal(ownsSavedDeal('other@thedealteam.co', 'robin@thedealteam.co'), false);
+  assert.equal(ownsSavedDeal('', 'robin@thedealteam.co'), false);
+  assert.equal(ownsSavedDeal('robin@thedealteam.co', ''), false);
 });

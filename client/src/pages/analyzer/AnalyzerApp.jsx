@@ -1,8 +1,6 @@
 import React from 'react';
-import firebase from 'firebase/compat/app';
-import 'firebase/compat/auth';
-import 'firebase/compat/firestore';
 import './analyzer.css';
+import { getAnalyzerFirebase, signOutAnalyzer } from './analyzerFirebase.js';
 import {
   pn, isPT, calcSDE, isYtdYear, yearNum, sortedByYear, uniquifyYears,
   mostRecentYearData, mostRecentYear, wtdSDE, recentSDE, fairMarketSde,
@@ -13,24 +11,16 @@ import {
   savedByLabel, formatSavedAt, isOwnWrite, decideDealSync,
 } from './dealSync.js';
 import ProjectionsTab from './ProjectionsTab.jsx';
-import { fallbackSignInProvider, isAnalyzerUserAllowed } from './analyzerAccess.js';
+import { analyzerSessionUser, fallbackSignInProvider, ownsSavedDeal } from './analyzerAccess.js';
+import { fetchPortalFirebaseToken } from './portalFirebaseAuth.js';
+
+const firebase = getAnalyzerFirebase();
 import industryBenchmarks from '../../../../shared/industryBenchmarks.cjs';
 import { IndustryExtraSections, IndustryReviewExtras } from './IndustryExtras.jsx';
 import DealReportView from './DealReportView.jsx';
 import { buildDealReport, collateralFromState, computeNetProceeds, buildNlb, workingMarketPrice, marketPriceDrift, stressPrices, maxPriceForEarnings } from '@shared/dealReport.mjs';
 import CollateralGapCard from './CollateralGapCard.jsx';
 import { priorCalendarYear, weightPhrase, lookbackCap, applyYearWindow, migrateDealYears } from '@shared/dealYears.mjs';
-
-if (!firebase.apps.length) {
-  firebase.initializeApp({
-    apiKey: "AIzaSyAs9ix4W902ViLFCEDPfSTCJEfEIfQN9zY",
-    authDomain: "qsi-analyzer.firebaseapp.com",
-    projectId: "qsi-analyzer",
-    storageBucket: "qsi-analyzer.appspot.com",
-    messagingSenderId: "103925083775",
-    appId: "1:103925083775:web:acb99d3771dbf85e23594a"
-  });
-}
 
 const { useState, useEffect, useMemo, useRef } = React;
 
@@ -3015,7 +3005,7 @@ const LoadModal = ({onClose, onLoad, user, previewDeals}) => {
                   style={{background:'#C4592F',color:'#ffffff',border:'none',borderRadius:5,padding:'5px 12px',cursor:'pointer',fontSize:12,flexShrink:0}}>
                   Load
                 </button>
-                {(d._savedBy===user?.email) && (
+                {ownsSavedDeal(d._savedBy, user?.email) && (
                   <button onClick={()=>handleDelete(d.id, d.dealName||d.id)}
                     disabled={deleting===d.id}
                     style={{background:'#fef2f2',color:'#dc2626',border:'none',borderRadius:5,padding:'5px 10px',cursor:'pointer',fontSize:12,flexShrink:0,opacity:deleting===d.id?0.5:1}}>
@@ -3200,15 +3190,27 @@ const serviceSignInMessage = err => {
   }
 };
 
-const resolveSignInProvider = async user => {
+const resolveSignIn = async user => {
   try {
     const token = await user.getIdTokenResult();
-    if (token && typeof token.signInProvider === 'string' && token.signInProvider) {
-      return token.signInProvider;
-    }
+    const provider = token && typeof token.signInProvider === 'string' && token.signInProvider
+      ? token.signInProvider
+      : fallbackSignInProvider(user);
+    return { provider, claims: token && token.claims ? token.claims : {} };
   } catch (_) { /* use linked providers below */ }
-  return fallbackSignInProvider(user);
+  return { provider: fallbackSignInProvider(user), claims: {} };
 };
+
+async function dropStalePortalSession() {
+  const current = firebase.auth().currentUser;
+  if (!current) return;
+  try {
+    const { provider, claims } = await resolveSignIn(current);
+    if (provider === 'custom' && claims && claims.portalUser === true) {
+      await signOutAnalyzer();
+    }
+  } catch (_) { /* access check still gates whatever session remains */ }
+}
 
 const SignInScreen = ({denied}) => {
   const [serviceEmail, setServiceEmail] = useState('');
@@ -3650,29 +3652,82 @@ function App() {
   useEffect(()=>{
     if(preview) return undefined;
     let alive = true;
-    const unsub = firebase.auth().onAuthStateChanged(async u=>{
-      if(!alive) return;
-      if(!u){
-        setUser(null);
+    let unsub = () => {};
+    let blocked = false;
+    let sawUser = false;
+    const watchAuth = () => {
+      unsub = firebase.auth().onAuthStateChanged(async u=>{
+        if(!alive) return;
+        if(!u){
+          if(sawUser && !blocked && sessionStorage.getItem('pacq_auth')){
+            sawUser = false;
+            const again = await fetchPortalFirebaseToken();
+            if(!alive) return;
+            if(again.status === 'ok'){
+              try {
+                await firebase.auth().signInWithCustomToken(again.token);
+                return;
+              } catch (_) { /* show the manual sign-in screen */ }
+            }
+          }
+          setUser(null);
+          setAuthLoading(false);
+          return;
+        }
+        const { provider, claims } = await resolveSignIn(u);
+        if(!alive) return;
+        if(firebase.auth().currentUser?.uid !== u.uid){
+          setAuthLoading(false);
+          return;
+        }
+        const session = analyzerSessionUser(u, provider, claims);
+        if(session){
+          sawUser = true;
+          setUser(session);
+          setAuthDenied(false);
+        } else {
+          blocked = true;
+          sawUser = false;
+          setUser(null);
+          setAuthDenied(true);
+          signOutAnalyzer();
+        }
         setAuthLoading(false);
-        return;
+      });
+    };
+    (async () => {
+      try {
+        const portalAuth = sessionStorage.getItem('pacq_auth');
+        if(portalAuth){
+          const result = await fetchPortalFirebaseToken();
+          if(!alive || !sessionStorage.getItem('pacq_auth')){
+            if(!sessionStorage.getItem('pacq_auth')) signOutAnalyzer();
+            return;
+          }
+          if(result.status === 'ok'){
+            try {
+              await firebase.auth().signInWithCustomToken(result.token);
+            } catch (_) {
+              await dropStalePortalSession();
+            }
+          } else {
+            await dropStalePortalSession();
+          }
+          if(!alive || !sessionStorage.getItem('pacq_auth')){
+            if(!sessionStorage.getItem('pacq_auth')) signOutAnalyzer();
+            return;
+          }
+        }
+      } catch (_) {
+        if(alive) setAuthLoading(false);
       }
-      const provider = await resolveSignInProvider(u);
-      if(!alive) return;
-      if(firebase.auth().currentUser?.uid !== u.uid){
-        setAuthLoading(false);
-        return;
-      }
-      if(isAnalyzerUserAllowed(u, provider)){
-        setUser(u);setAuthDenied(false);
-      } else {
-        setUser(null);
-        setAuthDenied(true);
-        firebase.auth().signOut();
-      }
-      setAuthLoading(false);
-    });
-    return ()=>{ alive = false; unsub(); };
+      if(alive) watchAuth();
+    })();
+    return ()=>{
+      alive = false;
+      unsub();
+      if(!sessionStorage.getItem('pacq_auth')) signOutAnalyzer();
+    };
   },[]);
   stateRef.current=state;
   userRef.current=user;
@@ -4182,11 +4237,17 @@ function App() {
           ))}
         </nav>
         <div style={{padding:'12px 16px',borderTop:'1px solid #e6dfd6'}}>
-          <button onClick={()=>firebase.auth().signOut()}
-            style={{display:'block',width:'100%',marginBottom:4,fontSize:10,background:'rgba(255,255,255,0.94)',color:'#57534e',border:'none',borderRadius:5,padding:'6px 8px',cursor:'pointer',textAlign:'center'}}
-            onMouseEnter={e=>{e.target.style.filter='brightness(1.2)';}} onMouseLeave={e=>{e.target.style.filter='';}}>
-            Sign Out ({user?.email})
-          </button>
+          {user?.portalUser ? (
+            <div style={{fontSize:11,textAlign:'center',color:'#57534e',padding:'var(--space-2) var(--space-3)',lineHeight:1.45,overflowWrap:'anywhere',minWidth:0}}>
+              Signed in as {user.email}
+            </div>
+          ) : (
+            <button onClick={()=>firebase.auth().signOut()}
+              style={{display:'block',width:'100%',marginBottom:4,fontSize:10,background:'rgba(255,255,255,0.94)',color:'#57534e',border:'none',borderRadius:5,padding:'6px 8px',cursor:'pointer',textAlign:'center'}}
+              onMouseEnter={e=>{e.target.style.filter='brightness(1.2)';}} onMouseLeave={e=>{e.target.style.filter='';}}>
+              Sign Out ({user?.email})
+            </button>
+          )}
         </div>
         <div style={{padding:'8px 16px 12px',fontSize:10,color:'#44403c'}}>v1.0 — QSI™ Market Price Analyzer</div>
       </div>
