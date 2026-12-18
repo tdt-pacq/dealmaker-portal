@@ -228,6 +228,9 @@ export default function App() {
 
   const handleLogout = () => {
     clearAuth();
+    import('./pages/analyzer/analyzerFirebase.js')
+      .then(({ signOutAnalyzer }) => signOutAnalyzer())
+      .catch(() => {});
     setAuthed(false);
     setShowOnboarding(false);
   };
