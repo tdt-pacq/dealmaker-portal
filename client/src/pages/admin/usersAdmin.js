@@ -12,6 +12,82 @@ export function analyzerFallbackEmail(username) {
 
 export const USERS_PATH = '/users';
 
+export const PORTAL_LOGIN_URL = 'https://portal.petersonacquisitions.com';
+
+/**
+ * Ready-to-paste welcome or login message for a newly created or reset account.
+ * kind is "invite" after Add User and "login" after Reset Password.
+ */
+export function inviteDetailsMessage({ kind, displayName, username, password } = {}) {
+  const name = String(displayName || '').trim();
+  const user = String(username || '').trim();
+  const pass = String(password ?? '');
+  const greeting = name ? `Hi ${name},` : 'Hi,';
+  if (kind === 'login') {
+    return [
+      greeting,
+      '',
+      'Your Dealmaker Portal password has been reset. Sign in with these details:',
+      '',
+      `Portal: ${PORTAL_LOGIN_URL}`,
+      `Username: ${user}`,
+      `Password: ${pass}`,
+    ].join('\n');
+  }
+  return [
+    greeting,
+    '',
+    'Welcome to the Peterson Acquisitions Dealmaker Portal. Sign in with these details:',
+    '',
+    `Portal: ${PORTAL_LOGIN_URL}`,
+    `Username: ${user}`,
+    `Temporary password: ${pass}`,
+  ].join('\n');
+}
+
+/**
+ * Copy text to the clipboard. Uses navigator.clipboard when available, then a
+ * hidden textarea + execCommand fallback for older or permission-blocked browsers.
+ */
+export async function copyTextToClipboard(text, env = globalThis) {
+  const value = String(text ?? '');
+  const clipboard = env?.navigator?.clipboard;
+  if (clipboard && typeof clipboard.writeText === 'function') {
+    try {
+      await clipboard.writeText(value);
+      return true;
+    } catch {
+      // Fall through to the textarea copy path.
+    }
+  }
+
+  const doc = env?.document;
+  if (!doc?.body || typeof doc.createElement !== 'function') return false;
+
+  const el = doc.createElement('textarea');
+  el.value = value;
+  el.setAttribute('readonly', '');
+  el.setAttribute('aria-hidden', 'true');
+  el.style.position = 'fixed';
+  el.style.top = '0';
+  el.style.left = '-9999px';
+  doc.body.appendChild(el);
+  el.focus();
+  el.select();
+  if (typeof el.setSelectionRange === 'function') {
+    el.setSelectionRange(0, value.length);
+  }
+
+  let copied = false;
+  try {
+    copied = typeof doc.execCommand === 'function' ? !!doc.execCommand('copy') : false;
+  } catch {
+    copied = false;
+  }
+  doc.body.removeChild(el);
+  return copied;
+}
+
 export const ADMIN_SECTION = {
   id: 'admin',
   label: 'Admin',

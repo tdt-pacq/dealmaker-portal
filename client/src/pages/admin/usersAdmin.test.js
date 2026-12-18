@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import { portalIdentityEmail } from '../../../../shared/analyzerIdentity.cjs';
 import {
   ADMIN_SECTION,
+  PORTAL_LOGIN_URL,
   canDeleteUser,
+  copyTextToClipboard,
   createPayload,
   editPayload,
   emailPresentation,
+  inviteDetailsMessage,
   isAdminUser,
   portalSectionsFor,
   serverFieldErrors,
@@ -249,4 +252,83 @@ test('user form submissions call the admin API and surface server errors', async
   assert.deepEqual(serverFieldErrors('Email is already used by another account'), {
     email: 'Email is already used by another account',
   });
+});
+
+test('invite and login copy include the portal URL, username, and password', () => {
+  const invite = inviteDetailsMessage({
+    kind: 'invite',
+    displayName: 'Casey Broker',
+    username: 'casey',
+    password: 'temporary1',
+  });
+  assert.match(invite, /Casey Broker/);
+  assert.match(invite, /Welcome to the Peterson Acquisitions Dealmaker Portal/);
+  assert.equal(invite.includes(`Portal: ${PORTAL_LOGIN_URL}`), true);
+  assert.equal(invite.includes('Username: casey'), true);
+  assert.equal(invite.includes('Temporary password: temporary1'), true);
+
+  const login = inviteDetailsMessage({
+    kind: 'login',
+    displayName: 'Robin',
+    username: 'robin',
+    password: 'reset-pass-9',
+  });
+  assert.match(login, /password has been reset/);
+  assert.equal(login.includes(`Portal: ${PORTAL_LOGIN_URL}`), true);
+  assert.equal(login.includes('Username: robin'), true);
+  assert.equal(login.includes('Password: reset-pass-9'), true);
+  assert.equal(PORTAL_LOGIN_URL, 'https://portal.petersonacquisitions.com');
+});
+
+test('clipboard copy uses navigator.clipboard and falls back to execCommand', async () => {
+  const writes = [];
+  const viaClipboard = await copyTextToClipboard('invite text', {
+    navigator: {
+      clipboard: {
+        async writeText(value) { writes.push(value); },
+      },
+    },
+  });
+  assert.equal(viaClipboard, true);
+  assert.deepEqual(writes, ['invite text']);
+
+  const commands = [];
+  const appended = [];
+  const fallbackDoc = {
+    body: {
+      appendChild(node) { appended.push(node); },
+      removeChild(node) {
+        const index = appended.indexOf(node);
+        if (index >= 0) appended.splice(index, 1);
+      },
+    },
+    createElement() {
+      return {
+        value: '',
+        style: {},
+        setAttribute() {},
+        focus() {},
+        select() {},
+        setSelectionRange() {},
+      };
+    },
+    execCommand(command) {
+      commands.push(command);
+      return true;
+    },
+  };
+  const viaFallback = await copyTextToClipboard('fallback text', {
+    navigator: {
+      clipboard: {
+        async writeText() { throw new Error('blocked'); },
+      },
+    },
+    document: fallbackDoc,
+  });
+  assert.equal(viaFallback, true);
+  assert.deepEqual(commands, ['copy']);
+  assert.equal(appended.length, 0);
+
+  const unavailable = await copyTextToClipboard('no clipboard', { navigator: {}, document: null });
+  assert.equal(unavailable, false);
 });

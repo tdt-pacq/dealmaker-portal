@@ -862,6 +862,47 @@ label.flex {
   gap: var(--space-3);
   margin-top: var(--gap-field);
 }
+.users-invite-summary {
+  margin: 0 0 var(--gap-field);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  overflow: hidden;
+}
+.users-invite-summary .kv-row {
+  padding: var(--space-3) var(--pad-row-x);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.users-invite-summary .kv-row:last-child {
+  border-bottom: 0;
+}
+.users-invite-label {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.users-invite-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  color: var(--text);
+}
+.users-invite-password {
+  font-variant-numeric: tabular-nums;
+}
+.users-invite-actions {
+  margin-top: var(--space-2);
+}
+.users-invite-copy {
+  background: #C4592F;
+  color: #fff;
+}
+.users-invite .users-field-error {
+  margin: 0 0 var(--space-3);
+}
 .users-modal button {
   padding: var(--pad-field-y) var(--space-4);
 }

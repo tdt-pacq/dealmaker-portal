@@ -2,9 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { changePassword, createUser, deleteUser, fetchUsers, setAuth, updateUser } from '../../api';
 import {
   EMPTY_CREATE_FORM,
+  PORTAL_LOGIN_URL,
   canDeleteUser,
   analyzerFallbackEmail,
+  copyTextToClipboard,
   emailPresentation,
+  inviteDetailsMessage,
   isActiveAccount,
   isAdminUser,
   roleLabel,
@@ -14,6 +17,8 @@ import {
   submitPasswordReset,
   submitUserEdit,
 } from './usersAdmin';
+
+export { EMPTY_CREATE_FORM };
 
 function FieldError({ children }) {
   if (!children) return null;
@@ -134,17 +139,86 @@ export function UserTable({ users, currentUser, onEdit, onResetPassword, onDelet
   );
 }
 
+export function InviteConfirmation({ confirmation, onDone }) {
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState('');
+  const kind = confirmation?.kind === 'login' ? 'login' : 'invite';
+  const displayName = confirmation?.displayName || 'this user';
+  const username = confirmation?.username || '';
+  const password = confirmation?.password || '';
+  const copyLabel = kind === 'login' ? 'Copy login details' : 'Copy invite details';
+  const title = kind === 'login' ? 'Password updated' : 'User created';
+  const lead = kind === 'login'
+    ? `Share these login details with ${displayName}. The password is shown only once.`
+    : `${displayName} can now sign in. The password is shown only once.`;
+
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timer = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  const handleCopy = async () => {
+    setCopyError('');
+    const ok = await copyTextToClipboard(inviteDetailsMessage({
+      kind,
+      displayName: confirmation?.displayName,
+      username,
+      password,
+    }));
+    if (!ok) {
+      setCopyError('Could not copy automatically. Select the details above and copy them.');
+      return;
+    }
+    setCopied(true);
+  };
+
+  return (
+    <div className="users-invite" data-testid="users-invite-confirmation">
+      <div className="modal-title" id="users-modal-title">{title}</div>
+      <p className="users-modal-lead">{lead}</p>
+      <div className="users-invite-summary">
+        <div className="kv-row">
+          <span className="users-invite-label">Portal URL</span>
+          <span className="users-invite-value">{PORTAL_LOGIN_URL}</span>
+        </div>
+        <div className="kv-row">
+          <span className="users-invite-label">Username</span>
+          <span className="users-invite-value">{username}</span>
+        </div>
+        <div className="kv-row">
+          <span className="users-invite-label">Password</span>
+          <span className="users-invite-value users-invite-password">{password}</span>
+        </div>
+      </div>
+      {copyError ? <p className="users-field-error" role="alert">{copyError}</p> : null}
+      <div className="users-form-actions users-invite-actions">
+        <button type="button" className="btn-ghost" onClick={onDone}>Done</button>
+        <button
+          type="button"
+          className="btn-primary users-invite-copy"
+          onClick={handleCopy}
+        >
+          {copied ? 'Copied!' : copyLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function UserAccountModal({
   mode,
   user,
   isSelf,
-  form,
-  errors,
+  form = EMPTY_CREATE_FORM,
+  errors = {},
   saving,
+  confirmation,
   onChange,
   onClose,
   onSubmit,
 }) {
+  const confirming = !!confirmation;
   useEffect(() => {
     const onKey = (event) => {
       if (event.key === 'Escape' && !saving) onClose();
@@ -173,7 +247,7 @@ export function UserAccountModal({
         : `${user?.display_name || 'This person'} (${user?.username || 'username'}) will no longer be able to sign in. This cannot be undone.`;
 
   return (
-    <div className="modal-overlay" onClick={() => { if (!saving) onClose(); }}>
+    <div className="modal-overlay" onClick={() => { if (!saving && !confirming) onClose(); }}>
       <div
         className="modal users-modal"
         role="dialog"
@@ -181,6 +255,10 @@ export function UserAccountModal({
         aria-labelledby="users-modal-title"
         onClick={(event) => event.stopPropagation()}
       >
+        {confirming ? (
+          <InviteConfirmation confirmation={confirmation} onDone={onClose} />
+        ) : (
+          <>
         <div className="modal-title" id="users-modal-title">{title}</div>
         <p className="users-modal-lead">{lead}</p>
         {errors.form || errors.error ? (
@@ -338,6 +416,8 @@ export function UserAccountModal({
             </div>
           </form>
         )}
+          </>
+        )}
       </div>
     </div>
   );
@@ -357,7 +437,7 @@ function editFormFrom(user) {
 
 export default function UsersPage({ currentUser, userLoaded = false }) {
   const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -371,7 +451,6 @@ export default function UsersPage({ currentUser, userLoaded = false }) {
   useEffect(() => {
     if (!allowed) return undefined;
     let cancelled = false;
-    setLoading(true);
     fetchUsers()
       .then((res) => {
         if (cancelled) return;
@@ -393,6 +472,14 @@ export default function UsersPage({ currentUser, userLoaded = false }) {
 
   const closeModal = () => {
     if (saving) return;
+    if (modal?.type === 'created') {
+      finish(`Added ${modal.confirmation?.displayName || modal.user?.display_name || 'user'}.`);
+      return;
+    }
+    if (modal?.type === 'password-done') {
+      finish(`Password updated for ${modal.confirmation?.displayName || modal.user?.display_name || 'user'}.`);
+      return;
+    }
     setModal(null);
     setFieldErrors({});
   };
@@ -448,7 +535,23 @@ export default function UsersPage({ currentUser, userLoaded = false }) {
           setFieldErrors(result.errors);
           return;
         }
-        finish(`Added ${result.user?.display_name || form.display_name}.`);
+        const displayName = result.user?.display_name || String(form.display_name || '').trim();
+        const username = result.user?.username || String(form.username || '').trim().toLowerCase();
+        if (result.user) {
+          setUsers((prev) => (prev.some((row) => row.id === result.user.id) ? prev : [...prev, result.user]));
+        }
+        setFieldErrors({});
+        setModal({
+          type: 'created',
+          user: result.user || { display_name: displayName, username },
+          confirmation: {
+            kind: 'invite',
+            displayName,
+            username,
+            password: form.password,
+          },
+        });
+        setReloadKey((key) => key + 1);
         return;
       }
       if (modal.type === 'edit') {
@@ -468,7 +571,17 @@ export default function UsersPage({ currentUser, userLoaded = false }) {
         }
         // Resetting your own password must refresh the Basic Auth header or the next call 401s.
         if (currentUser?.id === modal.user.id) setAuth(modal.user.username, form.password);
-        finish(`Password updated for ${modal.user.display_name}. Share the temporary password with them.`);
+        setFieldErrors({});
+        setModal({
+          type: 'password-done',
+          user: modal.user,
+          confirmation: {
+            kind: 'login',
+            displayName: modal.user.display_name,
+            username: modal.user.username,
+            password: form.password,
+          },
+        });
       }
     } finally {
       setSaving(false);
@@ -546,6 +659,7 @@ export default function UsersPage({ currentUser, userLoaded = false }) {
           form={form}
           errors={fieldErrors}
           saving={saving}
+          confirmation={modal.confirmation}
           onChange={onChange}
           onClose={closeModal}
           onSubmit={modal.type === 'delete' ? handleDelete : handleSubmit}
