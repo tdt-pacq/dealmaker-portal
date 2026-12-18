@@ -4,7 +4,7 @@ import { getAnalyzerFirebase, signOutAnalyzer } from './analyzerFirebase.js';
 import {
   pn, isPT, calcSDE, isYtdYear, yearNum, sortedByYear, uniquifyYears,
   mostRecentYearData, mostRecentYear, wtdSDE, recentSDE, fairMarketSde,
-  rentNormalization, preserveRentModel, rentFieldsFromImport,
+  rentNormalization, preserveRentModel,
 } from './sdeBasis.js';
 import {
   dealSlug, toSavedAtMillis, stripDealMeta, dealForExport,
@@ -21,6 +21,7 @@ import DealReportView from './DealReportView.jsx';
 import { buildDealReport, collateralFromState, computeNetProceeds, buildNlb, workingMarketPrice, marketPriceDrift, stressPrices, maxPriceForEarnings } from '@shared/dealReport.mjs';
 import CollateralGapCard from './CollateralGapCard.jsx';
 import { priorCalendarYear, weightPhrase, lookbackCap, applyYearWindow, migrateDealYears } from '@shared/dealYears.mjs';
+import { applyImportedIncome, blankYear, blankBs } from './taxImport.js';
 
 const { useState, useEffect, useMemo, useRef } = React;
 
@@ -168,8 +169,6 @@ const FinancialSpreadTable = ({years, ytdThrough='', mostRecentYear=null}) => {
 };
 
 /* ── Default state ─────────────────────────────────── */
-const blankYear = yr => ({year:yr,entityType:'1120-S',revenue:'',cogs:'',opx:'',otherIncome:'',interest:'',taxes:'',depreciation:'',amortization:'',ownerComp:'',addBacks:[],rent:'',rentAdj:'',rentNormMode:'rule',rentNormMethod:'fmr',reIncluded:false,fairMarketRent:'',reNormValue:'',capRate:'',expanded:false});
-const blankBs = () => ({cash:'',ar:'',inv:'',ca:'',ta:'',ap:'',cl:'',tl:'',nw:'',capex:''});
 const initState = () => {
   const mostRecentYear = priorCalendarYear();
   const lookback = 3;
@@ -3028,11 +3027,11 @@ const INCOME_PROMPT=`Extract income statement data from this business tax return
 IMPORTANT: Only populate the "taxes" field if this is a 1120 C-Corp return. For 1120-S, 1065, or Schedule C returns, always set "taxes" to null regardless of any tax amounts shown.
 IMPORTANT: For "revenue", use ONLY the gross receipts/net sales line — AFTER subtracting returns and allowances but BEFORE subtracting cost of goods sold. Exact lines: 1120-S Line 1c (Balance column) · 1065 Line 1c · 1120 Line 1c · Schedule C Line 1 net of Line 2 returns. Do NOT use "Total income", "Gross income", or any line that already nets out COGS or adds in other income items.
 IMPORTANT: For "otherIncome", capture ONLY the "Other income (loss)" line — NOT net gain/loss from Form 4797. Exact lines: 1120-S Line 5 only (do NOT use Line 4 net gain/loss from Form 4797) · 1065 Lines 5–7 · 1120 Lines 9–10 · Schedule C Line 6. Sum all qualifying other income items into a single number. Use null if none present. Do NOT include the ordinary business income/loss line and do NOT include Form 4797 gains/losses.
-IMPORTANT: For "interest", extract ONLY the interest expense deduction from the front page. Exact lines: 1120-S Line 13 · 1065 Line 15 · 1120 Line 18 · Schedule C Lines 16a+16b (sum both). Do NOT use advertising (1120-S Line 16), rent, or any other deduction line.
-IMPORTANT: For "depreciation", only extract the depreciation amount from the front page of the return (e.g. 1120-S Line 14, 1065 Line 16c, 1120 Line 20, Schedule C Line 13 minus any Section 179). Do NOT include Section 179 depreciation — set it to null if only Section 179 is shown and no regular depreciation is present.
-IMPORTANT: For "opx" (operating expenses), use the TOTAL DEDUCTIONS line from the front page of the return only — the single line that sums ALL ordinary business expense lines together. Use these exact lines: 1120-S Line 21 (Total deductions) · 1065 Line 22 (Total deductions) · 1120 Line 27 (Total deductions) · Schedule C Line 28 (Total expenses). This total INCLUDES officer compensation, salaries, interest, depreciation, amortization, and all other expense lines — do NOT subtract any of them. Do NOT use net income, ordinary income, or any profit/loss line. Report the raw total deductions figure even though interest, depreciation, and owner compensation are also extracted in separate fields.
-IMPORTANT: For "rent" (rent expense paid by the business for its operating space), look for a "Rent" or "Rent expense" line in the deductions/expenses section or an attached Other Deductions schedule. Common locations: Schedule C Line 20a ("Rent or lease of other business property"), 1120-S/1065/1120 attached Other Deductions schedule showing "Rent". Use null if not clearly identified as rent expense for the business premises.
-IMPORTANT: For "ownerComp", extract Officer Compensation from 1120-S Line 7, Partners' Guaranteed Payments from 1065 Line 10, or Officer Compensation from 1120 Line 12. For Schedule C returns, always set "ownerComp" to null — Schedule C has no separate officer compensation deduction line; the net profit of the business is the owner's effective compensation and must not be double-counted.`;
+IMPORTANT: For "interest", extract ONLY the interest expense deduction from the front page. Exact lines: 1120-S Line 13 · 1065 Line 15 · 1120 Line 18. Do NOT use advertising (1120-S Line 16), rent, or any other deduction line. For Schedule C, sum only Part II interest sublines 16a and 16b, plus 16c when the form prints it. A blank subline is 0. Do not use Schedule C line 13, Form 1040 taxable interest, Schedule B, or any amount that is not on those interest sublines.
+IMPORTANT: For "depreciation", only extract the depreciation amount from the front page of the return (e.g. 1120-S Line 14, 1065 Line 16c, 1120 Line 20). For 1120-S, 1065, and 1120, do NOT include Section 179 depreciation — set it to null if only Section 179 is shown and no regular depreciation is present. For Schedule C, line 13 is one combined amount, "Depreciation and section 179 expense deduction". Use that full amount, including section 179. Do not subtract section 179, do not read Form 4562, and do not add depletion from line 12. If line 13 is blank, use 0.
+IMPORTANT: For "opx" (operating expenses), use the TOTAL DEDUCTIONS line from the front page of the return only — the single line that sums ALL ordinary business expense lines together. Use these exact lines: 1120-S Line 21 (Total deductions) · 1065 Line 22 (Total deductions) · 1120 Line 27 (Total deductions) · Schedule C Line 28 (Total expenses). This total INCLUDES officer compensation, salaries, interest, depreciation, amortization, and all other expense lines — do NOT subtract any of them. Do NOT use net income, ordinary income, or any profit/loss line. Report the raw total deductions figure even though interest, depreciation, and owner compensation are also extracted in separate fields. For Schedule C, that total is line 28 only ("Total expenses before expenses for business use of home"). Do not use line 1 gross receipts, line 5 gross profit, line 7 gross income, line 31 net profit, or Form 1040 total income or adjusted gross income. If line 28 is blank, use 0.
+IMPORTANT: For "rent" (rent expense paid by the business for its operating space), look for a "Rent" or "Rent expense" line in the deductions/expenses section or an attached Other Deductions schedule. Common locations: Schedule C line 20b ("Other business property"). Do not use line 20a, which is vehicles, machinery, and equipment. For 1120-S, 1065, and 1120, use the attached Other Deductions schedule line showing "Rent". Use null if not clearly identified as rent expense for the business premises.
+IMPORTANT: For "ownerComp", extract Officer Compensation from 1120-S Line 7, Partners' Guaranteed Payments from 1065 Line 10, or Officer Compensation from 1120 Line 12. For Schedule C returns, always set "ownerComp" to null — Schedule C has no separate officer compensation deduction line; the net profit of the business is the owner's effective compensation and must not be double-counted. For Schedule C, "cogs" is line 4 only — do not use Part III inventory, purchases, labor, or materials. For Schedule C, set amortization to null — do not take a figure from Part V Other expenses. For Schedule C, "year" is the calendar year printed on that Schedule C, not the digits in "Form 1040". Wages (line 26) and car and truck expenses (line 9) are not separate import fields.`;
 
 const BS_PROMPT=`Extract balance sheet data from this business tax return or financial statement. Return ONLY a valid JSON object with these exact keys (use null for any field not found — do not guess):
 {"cash":number or null,"ar":number or null,"inv":number or null,"ca":number or null,"ta":number or null,"ap":number or null,"cl":number or null,"tl":number or null,"nw":number or null}`;
@@ -3042,11 +3041,11 @@ const COMBINED_PROMPT=`Extract income statement AND balance sheet data from this
 IMPORTANT: Only populate income.taxes if this is a 1120 C-Corp return. For 1120-S, 1065, or Schedule C, always set income.taxes to null.
 IMPORTANT: For income.revenue, use ONLY the gross receipts/net sales line — AFTER subtracting returns and allowances but BEFORE subtracting cost of goods sold. Exact lines: 1120-S Line 1c (Balance column) · 1065 Line 1c · 1120 Line 1c · Schedule C Line 1 net of Line 2 returns. Do NOT use "Total income", "Gross income", or any line that already nets out COGS or adds in other income items.
 IMPORTANT: For income.otherIncome, capture ONLY the "Other income (loss)" line — NOT net gain/loss from Form 4797. Exact lines: 1120-S Line 5 only (do NOT use Line 4 net gain/loss from Form 4797) · 1065 Lines 5–7 · 1120 Lines 9–10 · Schedule C Line 6. Sum all qualifying other income items into a single number. Use null if none present. Do NOT include the ordinary business income/loss line and do NOT include Form 4797 gains/losses.
-IMPORTANT: For income.interest, extract ONLY the interest expense deduction from the front page. Exact lines: 1120-S Line 13 · 1065 Line 15 · 1120 Line 18 · Schedule C Lines 16a+16b (sum both). Do NOT use advertising (1120-S Line 16), rent, or any other deduction line.
-IMPORTANT: For income.depreciation, only extract the depreciation amount from the front page of the return (e.g. 1120-S Line 14, 1065 Line 16c, 1120 Line 20, Schedule C Line 13 minus any Section 179). Do NOT include Section 179 depreciation — set it to null if only Section 179 is shown and no regular depreciation is present.
-IMPORTANT: For income.opx (operating expenses), use the TOTAL DEDUCTIONS line from the front page of the return only — the single line that sums ALL ordinary business expense lines together. Use these exact lines: 1120-S Line 21 (Total deductions) · 1065 Line 22 (Total deductions) · 1120 Line 27 (Total deductions) · Schedule C Line 28 (Total expenses). This total INCLUDES officer compensation, salaries, interest, depreciation, amortization, and all other expense lines — do NOT subtract any of them. Do NOT use net income, ordinary income, or any profit/loss line. Report the raw total deductions figure even though interest, depreciation, and owner compensation are also extracted in separate fields.
-IMPORTANT: For income.rent (rent expense paid by the business for its operating space), look for a "Rent" or "Rent expense" line in the deductions/expenses section or an attached Other Deductions schedule. Common locations: Schedule C Line 20a ("Rent or lease of other business property"), 1120-S/1065/1120 attached Other Deductions schedule showing "Rent". Use null if not clearly identified as rent expense for the business premises.
-IMPORTANT: For income.ownerComp, extract Officer Compensation from 1120-S Line 7, Partners' Guaranteed Payments from 1065 Line 10, or Officer Compensation from 1120 Line 12. For Schedule C returns, always set income.ownerComp to null — Schedule C has no separate officer compensation deduction line; the net profit of the business is the owner's effective compensation and must not be double-counted.`;
+IMPORTANT: For income.interest, extract ONLY the interest expense deduction from the front page. Exact lines: 1120-S Line 13 · 1065 Line 15 · 1120 Line 18. Do NOT use advertising (1120-S Line 16), rent, or any other deduction line. For Schedule C, sum only Part II interest sublines 16a and 16b, plus 16c when the form prints it. A blank subline is 0. Do not use Schedule C line 13, Form 1040 taxable interest, Schedule B, or any amount that is not on those interest sublines.
+IMPORTANT: For income.depreciation, only extract the depreciation amount from the front page of the return (e.g. 1120-S Line 14, 1065 Line 16c, 1120 Line 20). For 1120-S, 1065, and 1120, do NOT include Section 179 depreciation — set it to null if only Section 179 is shown and no regular depreciation is present. For Schedule C, line 13 is one combined amount, "Depreciation and section 179 expense deduction". Use that full amount, including section 179. Do not subtract section 179, do not read Form 4562, and do not add depletion from line 12. If line 13 is blank, use 0.
+IMPORTANT: For income.opx (operating expenses), use the TOTAL DEDUCTIONS line from the front page of the return only — the single line that sums ALL ordinary business expense lines together. Use these exact lines: 1120-S Line 21 (Total deductions) · 1065 Line 22 (Total deductions) · 1120 Line 27 (Total deductions) · Schedule C Line 28 (Total expenses). This total INCLUDES officer compensation, salaries, interest, depreciation, amortization, and all other expense lines — do NOT subtract any of them. Do NOT use net income, ordinary income, or any profit/loss line. Report the raw total deductions figure even though interest, depreciation, and owner compensation are also extracted in separate fields. For Schedule C, that total is line 28 only ("Total expenses before expenses for business use of home"). Do not use line 1 gross receipts, line 5 gross profit, line 7 gross income, line 31 net profit, or Form 1040 total income or adjusted gross income. If line 28 is blank, use 0.
+IMPORTANT: For income.rent (rent expense paid by the business for its operating space), look for a "Rent" or "Rent expense" line in the deductions/expenses section or an attached Other Deductions schedule. Common locations: Schedule C line 20b ("Other business property"). Do not use line 20a, which is vehicles, machinery, and equipment. For 1120-S, 1065, and 1120, use the attached Other Deductions schedule line showing "Rent". Use null if not clearly identified as rent expense for the business premises.
+IMPORTANT: For income.ownerComp, extract Officer Compensation from 1120-S Line 7, Partners' Guaranteed Payments from 1065 Line 10, or Officer Compensation from 1120 Line 12. For Schedule C returns, always set income.ownerComp to null — Schedule C has no separate officer compensation deduction line; the net profit of the business is the owner's effective compensation and must not be double-counted. For Schedule C, "cogs" is line 4 only — do not use Part III inventory, purchases, labor, or materials. For Schedule C, set amortization to null — do not take a figure from Part V Other expenses. For Schedule C, "year" is the calendar year printed on that Schedule C, not the digits in "Form 1040". Wages (line 26) and car and truck expenses (line 9) are not separate import fields.`;
 
 const INDUSTRY_PROMPT=`Extract industry benchmark data from this business reference or industry report. Return ONLY a valid JSON object with exactly this structure (use null for any field not found — do not guess):
 {"name":"industry name as shown in the report","naics":"NAICS or SIC code if shown, otherwise null","source":"report publisher and edition (e.g. Business Brokerage Press 2026, BizMiner 2025, RMA Annual Statement Studies)","reportYear":number or null,"grossMarginPct":number or null,"cogsPct":number or null,"preTaxProfitPct":number or null,"netMarginPct":number or null,"sdeMult":number or null,"revenueMultPct":number or null,"ebitMult":number or null,"ebitdaMult":number or null,"sdeMultUnder1M":number or null,"sdeMult1to5M":number or null,"sdeMultOver5M":number or null,"ebitdaMultUnder1M":number or null,"ebitdaMult1to5M":number or null,"ebitdaMultOver5M":number or null}
@@ -4105,78 +4104,16 @@ function App() {
     input.click();
   };
   const applyReview=confirmed=>{
-    const fitImportYear=(prev, detected)=>{
-      const n=Number(detected);
-      if(!Number.isFinite(n)||n<1900||n>2100) return prev;
-      const years=prev.years||[];
-      const hasFigures=years.some(y=>pn(y.revenue)||calcSDE(y).sde);
-      const inWindow=years.some(y=>Number(y.year)===n);
-      const lookback=prev.lookback===5?5:3;
-      if(!hasFigures) return applyYearWindow(prev, n, lookback, {blankYear, blankBs});
-      if(inWindow) return prev;
-      const recent=Number(prev.mostRecentYear)||Math.max(...years.map(y=>Number(y.year)||0));
-      if(n>recent) return applyYearWindow(prev, n, lookback, {blankYear, blankBs});
-      if(lookback===3 && n>=recent-4) return applyYearWindow(prev, recent, 5, {blankYear, blankBs});
-      return prev;
-    };
-    const applyIncome=(prev,inc,clickedIdx)=>{
-      // An empty deal takes the detected tax year as its most recent year.
-      // A return that is already in the window fills that column. A newer
-      // return moves the window forward. Data stays on its calendar year.
-      const extractedYear=inc.year!=null&&inc.year!==''?String(inc.year).replace(/[^\d]/g,'').slice(0,4):'';
-      const fitted=fitImportYear(prev, extractedYear);
-      let yi=clickedIdx;
-      if(extractedYear){
-        const matchIdx=fitted.years.findIndex(y=>String(y.year)===extractedYear);
-        if(matchIdx>=0) yi=matchIdx;
-      }
-      if(!fitted.years[yi]) yi=Math.max(0, fitted.years.length-1);
-      const years=[...fitted.years];
-      const y=years[yi]||blankYear(extractedYear||fitted.mostRecentYear);
-      const importedRent=inc.rent!=null?rentFieldsFromImport(inc.rent):null;
-      let newABs=[...(y.addBacks||[])];
-      const newOC=inc.ownerComp??y.ownerComp;
-      const ocVal=pn(newOC);
-      if(inc.ownerComp!=null&&ocVal>0){
-        const taxAmt=Math.round(ocVal*0.0765*100)/100;
-        const idx=newABs.findIndex(a=>/payroll.?tax/i.test(a.label));
-        if(idx>=0){newABs[idx]={...newABs[idx],amount:taxAmt};}
-        else{const sid=Date.now();newABs.push({id:sid,sharedId:sid,label:'Owner payroll tax (7.65%)',amount:taxAmt});}
-      }
-      const slotHasFigures=pn(y.revenue)||calcSDE(y).sde;
-      const nextYear=extractedYear && String(y.year)!==extractedYear && !slotHasFigures
-        ? (Number(extractedYear)||y.year)
-        : y.year;
-      years[yi]={...y,
-        entityType:inc.entityType||y.entityType,
-        year:nextYear,
-        revenue:inc.revenue??y.revenue,
-        cogs:inc.cogs??y.cogs,
-        otherIncome:inc.otherIncome??y.otherIncome,
-        opx:inc.opx??y.opx,
-        interest:inc.interest??y.interest,
-        depreciation:inc.depreciation??y.depreciation,
-        amortization:inc.amortization??y.amortization,
-        ownerComp:newOC,
-        taxes:inc.taxes??y.taxes,
-        ...(importedRent||{rent:y.rent,rentAdj:y.rentAdj}),
-        addBacks:newABs,
-      };
-      const labeled=uniquifyYears(years);
-      const maxYear=Math.max(...labeled.map(row=>Number(row.year)||0));
-      const mostRecent=labeled.some(row=>Number(row.year)===Number(fitted.mostRecentYear))?fitted.mostRecentYear:maxYear;
-      return {state:{...fitted, years:labeled, mostRecentYear:mostRecent}, targetIdx:yi};
-    };
     if(reviewData.type==='combined'){
       setState(prev=>{
-        const {state:next,targetIdx}=applyIncome(prev,confirmed.income,reviewData.yearIndex);
+        const {state:next,targetIdx}=applyImportedIncome(prev,confirmed.income,reviewData.yearIndex,{blankYear,blankBs});
         const newBS=[...(next.bs||[])];
         while(newBS.length<next.years.length) newBS.push(blankBs());
         newBS[targetIdx]={...(newBS[targetIdx]||blankBs()),...Object.fromEntries(Object.entries(confirmed.balance).filter(([,v])=>v!==null&&v!==''))};
         return {...next,bs:newBS};
       });
     } else if(reviewData.type==='income'){
-      setState(prev=>applyIncome(prev,confirmed,reviewData.yearIndex).state);
+      setState(prev=>applyImportedIncome(prev,confirmed,reviewData.yearIndex,{blankYear,blankBs}).state);
     } else if(reviewData.type==='industry'){
       setState(prev=>({...prev,ind:{...prev.ind,...Object.fromEntries(Object.entries(confirmed).filter(([,v])=>v!==null&&v!==''))}}));
     } else {
