@@ -126,4 +126,58 @@ describe('Users directory', () => {
     expect(edit).toContain('disabled');
     expect(edit).toContain('michael@petersonacquisitions.com');
   });
+
+  it('shows a one-time invite confirmation with copy and done actions', () => {
+    const created = renderToStaticMarkup(
+      <UserAccountModal
+        mode="created"
+        confirmation={{
+          kind: 'invite',
+          displayName: 'Casey Broker',
+          username: 'casey',
+          password: 'temporary1',
+        }}
+        form={EMPTY_CREATE_FORM}
+        errors={{}}
+        saving={false}
+        onChange={() => {}}
+        onClose={() => {}}
+        onSubmit={() => {}}
+      />
+    );
+    expect(created).toContain('User created');
+    expect(created).toContain('Casey Broker can now sign in');
+    expect(created).toContain('shown only once');
+    expect(created).toContain('https://portal.petersonacquisitions.com');
+    expect(created).toContain('casey');
+    expect(created).toContain('temporary1');
+    expect(created).toContain('Copy invite details');
+    expect(created).toContain('Done');
+    expect(created).toContain('data-testid="users-invite-confirmation"');
+    expect(created).not.toContain('Add user');
+
+    const reset = renderToStaticMarkup(
+      <UserAccountModal
+        mode="password-done"
+        confirmation={{
+          kind: 'login',
+          displayName: 'Robin',
+          username: 'robin',
+          password: 'reset-pass-9',
+        }}
+        form={EMPTY_CREATE_FORM}
+        errors={{}}
+        saving={false}
+        onChange={() => {}}
+        onClose={() => {}}
+        onSubmit={() => {}}
+      />
+    );
+    expect(reset).toContain('Password updated');
+    expect(reset).toContain('Share these login details with Robin');
+    expect(reset).toContain('Copy login details');
+    expect(reset).toContain('reset-pass-9');
+    expect(reset).toContain('Done');
+    expect(reset).not.toContain('Copy invite details');
+  });
 });
