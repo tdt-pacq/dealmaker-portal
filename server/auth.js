@@ -25,7 +25,14 @@ function lookupUser(username, password) {
     .get(username.toLowerCase());
 
   if (!user || !bcrypt.compareSync(password, user.password_hash)) return null;
-  return { id: user.id, username: user.username, display_name: user.display_name, role: user.role };
+  const email = typeof user.email === 'string' ? user.email.trim() : '';
+  return {
+    id: user.id,
+    username: user.username,
+    display_name: user.display_name,
+    role: user.role,
+    email: email || null,
+  };
 }
 
 // Per-user Basic Auth middleware.

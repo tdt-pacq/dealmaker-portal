@@ -1,6 +1,6 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { getAuth, setAuth, clearAuth } from './api';
+import { getAuth, setAuth, clearAuth, fetchCurrentUser } from './api';
 import Sidebar from './components/Sidebar';
 import Topbar from './components/Topbar';
 import OnboardingModal, { hasSeenOnboarding } from './components/OnboardingModal';
@@ -20,6 +20,7 @@ const CommissionCalcApp = lazy(() => import('./pages/advisors/CommissionCalcApp'
 const SuccessPlansApp = lazy(() => import('./pages/advisors/SuccessPlansApp'));
 const EngagementsList = lazy(() => import('./pages/engagements/EngagementsList'));
 const ProposalPage = lazy(() => import('./pages/engagements/ProposalPage'));
+const UsersPage = lazy(() => import('./pages/admin/UsersPage'));
 
 
 function LoginScreen({ onLogin, error }) {
@@ -127,6 +128,17 @@ function AuthenticatedShell({ onSignOut, showOnboarding, onCloseOnboarding }) {
   const location = useLocation();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [userLoaded, setUserLoaded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchCurrentUser()
+      .then((res) => { if (!cancelled) setCurrentUser(res.data || null); })
+      .catch(() => { if (!cancelled) setCurrentUser(null); })
+      .finally(() => { if (!cancelled) setUserLoaded(true); });
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -161,6 +173,7 @@ function AuthenticatedShell({ onSignOut, showOnboarding, onCloseOnboarding }) {
         }}
         onCloseMobile={() => setMobileNavOpen(false)}
         onSignOut={onSignOut}
+        currentUser={currentUser}
       />
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
         <div data-portal-topbar>
@@ -189,6 +202,7 @@ function AuthenticatedShell({ onSignOut, showOnboarding, onCloseOnboarding }) {
               <Route path="/success-plan" element={<SuccessPlansApp />} />
               <Route path="/engagements" element={<EngagementsList />} />
               <Route path="/engagements/:token" element={<ProposalPage />} />
+              <Route path="/users" element={<UsersPage currentUser={currentUser} userLoaded={userLoaded} />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
@@ -228,6 +242,9 @@ export default function App() {
 
   const handleLogout = () => {
     clearAuth();
+    import('./pages/analyzer/analyzerFirebase.js')
+      .then(({ signOutAnalyzer }) => signOutAnalyzer())
+      .catch(() => {});
     setAuthed(false);
     setShowOnboarding(false);
   };

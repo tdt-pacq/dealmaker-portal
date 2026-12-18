@@ -825,6 +825,125 @@ label.flex {
   margin-bottom: 12px;
 }
 
+/* Admin user management. Insets come from the modal, card, and table tokens. */
+.users-modal {
+  width: min(520px, calc(100% - var(--space-8)));
+}
+.users-modal .modal-title {
+  margin-bottom: var(--space-3);
+}
+.users-modal-lead {
+  margin: 0 0 var(--gap-field);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.users-field-hint,
+.users-field-error {
+  margin: var(--space-1) 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.users-field-hint { color: var(--text-muted); }
+.users-field-error { color: var(--danger); }
+.users-readonly {
+  padding: var(--pad-field-y) var(--pad-field-x);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--text-secondary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.users-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--gap-field);
+}
+.users-invite-summary {
+  margin: 0 0 var(--gap-field);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  overflow: hidden;
+}
+.users-invite-summary .kv-row {
+  padding: var(--space-3) var(--pad-row-x);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.users-invite-summary .kv-row:last-child {
+  border-bottom: 0;
+}
+.users-invite-label {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.users-invite-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  color: var(--text);
+}
+.users-invite-password {
+  font-variant-numeric: tabular-nums;
+}
+.users-invite-actions {
+  margin-top: var(--space-2);
+}
+.users-invite-copy {
+  background: #C4592F;
+  color: #fff;
+}
+.users-invite .users-field-error {
+  margin: 0 0 var(--space-3);
+}
+.users-modal button {
+  padding: var(--pad-field-y) var(--space-4);
+}
+.users-name {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.users-you { margin-left: var(--space-2); vertical-align: middle; }
+.users-email,
+.users-email-blank,
+.users-email-note {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.users-email-blank { color: var(--text-secondary); }
+.users-email-note {
+  margin-top: var(--space-1);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+.users-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.users-action {
+  padding: var(--pad-field-y) var(--pad-field-x);
+  font-size: 13px;
+}
+@media (min-width: 1100px) {
+  .users-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
 /* Topbar hamburger — hidden on desktop */
 .topbar-menu-btn {
   display: none;
