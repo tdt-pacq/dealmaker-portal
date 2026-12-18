@@ -115,8 +115,12 @@ export async function fetchDealDocumentObjectUrl(dealId, docId) {
 
 // Users
 export const fetchCurrentUser = () => api.get('/users/me');
+export const fetchUsers = () => api.get('/users');
+export const createUser = (data) => api.post('/users', data);
+export const updateUser = (id, data) => api.patch(`/users/${id}`, data);
 export const changePassword = (userId, password) =>
   api.patch(`/users/${userId}/password`, { password });
+export const deleteUser = (id) => api.delete(`/users/${id}`);
 
 // Discovery (BIR / Business Intel hooks)
 export const fetchDiscoveryRecent = () => api.get('/discovery/recent');

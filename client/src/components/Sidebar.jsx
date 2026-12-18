@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import ChangePasswordModal from './ChangePasswordModal';
+import { portalSectionsFor } from '../pages/admin/usersAdmin';
 
 // Real TDT Google Docs — override at build time with VITE_RESOURCE_* if needed
 const RESOURCE_DEFAULTS = {
@@ -61,8 +62,9 @@ const PORTAL_SECTIONS = [
 ];
 
 // ─── Sidebar ──────────────────────────────────────────────────────────────────
-export default function Sidebar({ collapsed, mobileOpen = false, onToggle, onCloseMobile, onSignOut }) {
-  const [openSections, setOpenSections] = useState({ advisors: true, sellers: true, buyers: true, resources: true });
+export default function Sidebar({ collapsed, mobileOpen = false, onToggle, onCloseMobile, onSignOut, currentUser = null }) {
+  const sections = portalSectionsFor(currentUser, PORTAL_SECTIONS);
+  const [openSections, setOpenSections] = useState({ advisors: true, sellers: true, buyers: true, resources: true, admin: true });
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const location = useLocation();
 
@@ -148,7 +150,7 @@ export default function Sidebar({ collapsed, mobileOpen = false, onToggle, onClo
 
       {/* ── Sections ── */}
       <nav style={{ flex: 1, paddingTop: 8, paddingBottom: 8 }}>
-        {PORTAL_SECTIONS.map(section => {
+        {sections.map(section => {
           const sectionOpen = openSections[section.id];
           return (
             <div key={section.id} style={{ marginBottom: 4 }}>
