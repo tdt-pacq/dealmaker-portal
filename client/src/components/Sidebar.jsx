@@ -115,12 +115,12 @@ export default function Sidebar({ collapsed, mobileOpen = false, onToggle, onClo
           to="/"
           onClick={handleNav}
           className="brand-lockup"
-          aria-label="Peterson Acquisitions"
-          title="Peterson Acquisitions"
+          aria-label="Dealmaker Portal"
+          title="Dealmaker Portal"
           style={{ textDecoration: 'none', minWidth: 0 }}
         >
           <img src="/phoenix-icon.svg" alt="" width="64" height="74" />
-          {!collapsed && <span className="brand-lockup-name">Peterson Acquisitions</span>}
+          {!collapsed && <span className="brand-lockup-name">Dealmaker Portal</span>}
         </Link>
 
         <button
