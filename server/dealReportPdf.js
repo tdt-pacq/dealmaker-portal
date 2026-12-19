@@ -740,7 +740,7 @@ function barChart(page, x, y, w, h, chart) {
     const y1 = yAt(p.value);
     const top = Math.min(y1, zero);
     const bh = Math.max(Math.abs(y1 - zero), 1);
-    doc.fillColor(chart.color || COPPER).rect(bx, top, bw, bh).fill();
+    doc.fillColor(p.value < 0 ? RED : (chart.color || GREEN)).rect(bx, top, bw, bh).fill();
     text(page, p.label, plotX + gap * i, y + h - 16, gap, { size: 7, color: MUTED, align: 'center' });
   });
   doc.restore();
@@ -781,7 +781,7 @@ function waterfall(page, x, y, w, h, steps) {
     const bx = plotX + gap * i + (gap - bw) / 2;
     const top = yAt(b.hi);
     const bot = yAt(b.lo);
-    const color = b.label === 'SDE' ? COPPER : b.label === 'EBITDA' ? PURPLE : (b.value < 0 ? RED : (b.type === 'total' || b.type === 'start' ? BLUE : '#44403c'));
+    const color = b.label === 'SDE' ? ((b.value < 0 || b.running < 0) ? RED : GREEN) : b.label === 'EBITDA' ? PURPLE : (b.value < 0 ? RED : (b.type === 'total' || b.type === 'start' ? BLUE : '#44403c'));
     doc.fillColor(color).rect(bx, top, bw, Math.max(bot - top, 1)).fill();
     text(page, compactMoney(b.type === 'step' ? b.value : b.running), bx - 4, top - 9, bw + 8, { size: 6, color, align: 'center' });
     text(page, b.label, plotX + gap * i, y + h - 16, gap, { size: 6, color: MUTED, align: 'center' });

@@ -190,8 +190,8 @@ function SdeChart({ projected, baseline }) {
         return (
           <g key={labels[i]}>
             <rect x={cx - bw - 3} y={yb} width={bw} height={hb} rx="4" fill="#d6cec5" />
-            <rect x={cx + 3} y={yp} width={bw} height={hp} rx="4" fill="#C4592F" />
-            <text x={cx + 3 + bw / 2} y={Math.max(14, yp - 8)} textAnchor="middle" fontSize="11" fontWeight="700" fill="#9A4022">{fmtCompact(row.sde)}</text>
+            <rect x={cx + 3} y={row.sde < 0 ? zeroY : yp} width={bw} height={row.sde < 0 ? Math.max(0, yOf(row.sde) - zeroY) : hp} rx="4" fill={row.sde < 0 ? '#b91c1c' : '#166534'} />
+            <text x={cx + 3 + bw / 2} y={row.sde < 0 ? Math.min(H - 28, yOf(row.sde) + 14) : Math.max(14, yp - 8)} textAnchor="middle" fontSize="11" fontWeight="700" fill={finMoneyColor(row.sde)}>{fmtCompact(row.sde)}</text>
             <text x={cx} y={H - 14} textAnchor="middle" fontSize="12" fill="#44403c">{labels[i]}</text>
           </g>
         );
@@ -527,7 +527,7 @@ export default function ProjectionsTab({ state, set, onSave }) {
                               className="proj-bar"
                               style={{
                                 width: `${Math.abs(item.delta) / maxAbs * 100}%`,
-                                background: item.delta < 0 ? '#b91c1c' : '#C4592F',
+                                background: item.delta < 0 ? '#b91c1c' : '#166534',
                               }}
                             />
                           </div>

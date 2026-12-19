@@ -701,7 +701,7 @@ function buildNarrative(state, text) {
     { title: 'Revenue', key: 'revenue', format: 'money', color: '#1d4ed8' },
     { title: 'Gross margin', key: 'gm', format: 'pct', color: '#1d4ed8' },
     { title: 'EBITDA margin', key: 'em', format: 'pct', color: '#6d28d9' },
-    { title: 'SDE', key: 'sde', format: 'money', color: '#C4592F' },
+    { title: 'SDE', key: 'sde', format: 'money', color: '#166534' },
   ].map(ch => ({ ...ch, points: points.map(p => ({ label: p.label, value: p[ch.key] })) }));
   const ida = latest.int + latest.taxes + latest.dep + latest.amor;
   const waterfall = [{ label: 'Revenue', value: latest.rev, type: 'start' }];

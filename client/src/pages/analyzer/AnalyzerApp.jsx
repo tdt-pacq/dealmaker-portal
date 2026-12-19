@@ -22,7 +22,7 @@ import { buildDealReport, collateralFromState, computeNetProceeds, buildNlb, wor
 import CollateralGapCard from './CollateralGapCard.jsx';
 import { priorCalendarYear, weightPhrase, lookbackCap, applyYearWindow, migrateDealYears } from '@shared/dealYears.mjs';
 import { applyImportedIncome, blankYear, blankBs } from './taxImport.js';
-import { FIN_INK, FIN_NEG, finMoneyColor, finPctColor, isCalculatedSpreadRow } from '../../finColors.js';
+import { FIN_INK, FIN_NEG, FIN_POS, finMoneyColor, finPctColor, isCalculatedSpreadRow } from '../../finColors.js';
 
 const { useState, useEffect, useMemo, useRef } = React;
 
@@ -162,9 +162,9 @@ const FinancialSpreadTable = ({years, ytdThrough='', mostRecentYear=null}) => {
               return [
                 <td key={'y'+i} className={v<0?'rpt-red':calculated&&v>0?'rpt-green':''} style={{textAlign:'right',padding:'5px 8px',fontFamily:'monospace',color:moneyColor,fontWeight:bold?600:400}}>{fmtD(v)}</td>,
                 hasAnn
-                  ? <td key={'y'+i+'ann'} style={{textAlign:'right',padding:'5px 8px',fontFamily:'monospace',color:annMoneyColor,fontWeight:bold?600:400,fontSize:10,fontStyle:'italic'}}>{fmtD(va)}</td>
+                  ? <td key={'y'+i+'ann'} className={va<0?'rpt-red':calculated&&va>0?'rpt-green':''} style={{textAlign:'right',padding:'5px 8px',fontFamily:'monospace',color:annMoneyColor,fontWeight:bold?600:400,fontSize:10,fontStyle:'italic'}}>{fmtD(va)}</td>
                   : null,
-                <td key={'y'+i+'p'} style={{textAlign:'right',padding:'5px 12px 5px 0',fontFamily:'monospace',color:hasAnn?annPctColor:pctColor,fontSize:10}}>{hasAnn ? pa : p}</td>
+                <td key={'y'+i+'p'} className={(hasAnn?annPctVal:pctVal)<0?'rpt-red':''} style={{textAlign:'right',padding:'5px 12px 5px 0',fontFamily:'monospace',color:hasAnn?annPctColor:pctColor,fontSize:10}}>{hasAnn ? pa : p}</td>
               ];
             })}
           </tr>
@@ -266,7 +266,7 @@ const Tog = ({on,set,label}) => (
 );
 
 /* ── SVG Bar Chart ─────────────────────────────────── */
-const BarChart = ({data,dataKey,color='#C4592F',label='',fmtAxis}) => {
+const BarChart = ({data,dataKey,color=FIN_POS,label='',fmtAxis}) => {
   const W=340,H=168,PAD={t:16,r:16,b:36,l:72};
   const vals=data.map(d=>d[dataKey]||0);
   const maxV=Math.max(...vals,1);
@@ -293,7 +293,7 @@ const BarChart = ({data,dataKey,color='#C4592F',label='',fmtAxis}) => {
         const by=PAD.t+Math.min(scaleY(val),zeroY);
         return (
           <g key={i}>
-            <rect x={x} y={by} width={bw} height={Math.max(barH,1)} fill={color} rx="2"/>
+            <rect x={x} y={by} width={bw} height={Math.max(barH,1)} fill={val<0?FIN_NEG:color} rx="2"/>
             <text x={x+bw/2} y={PAD.t+innerH+18} textAnchor="middle" fontSize="10" fill="#57534e">{d.year}</text>
           </g>
         );
@@ -305,7 +305,7 @@ const BarChart = ({data,dataKey,color='#C4592F',label='',fmtAxis}) => {
 };
 
 /* ── SVG Line Chart ────────────────────────────────── */
-const LineChart = ({data,dataKey,color='#C4592F'}) => {
+const LineChart = ({data,dataKey,color=FIN_POS}) => {
   const W=340,H=148,PAD={t:16,r:16,b:36,l:72};
   const vals=data.map(d=>d[dataKey]||0);
   const maxV=Math.max(...vals,1),minV=Math.min(...vals,0);
@@ -324,7 +324,7 @@ const LineChart = ({data,dataKey,color='#C4592F'}) => {
       <polyline points={pts} fill="none" stroke={color} strokeWidth="2"/>
       {data.map((d,i)=>(
         <g key={i}>
-          <circle cx={PAD.l+gap*i} cy={PAD.t+scaleY(d[dataKey]||0)} r="4" fill={color}/>
+          <circle cx={PAD.l+gap*i} cy={PAD.t+scaleY(d[dataKey]||0)} r="4" fill={(d[dataKey]||0)<0?FIN_NEG:color}/>
           <text x={PAD.l+gap*i} y={PAD.t+innerH+18} textAnchor="middle" fontSize="10" fill="#57534e">{d.year}</text>
         </g>
       ))}
@@ -337,7 +337,7 @@ const LineChart = ({data,dataKey,color='#C4592F'}) => {
 /* ── SVG Stacked Bar ───────────────────────────────── */
 const StackedBar = ({data}) => {
   const W=480,H=228,PAD={t:16,r:128,b:44,l:72};
-  const keys=[{k:'ebitda',c:'#C4592F',l:'EBITDA'},{k:'oc',c:'#1d4ed8',l:"Owner's Comp"},{k:'ab',c:'#b45309',l:'Add-backs'},{k:'rent',c:'#6d28d9',l:'Rent adj'}];
+  const keys=[{k:'ebitda',c:FIN_POS,l:'EBITDA'},{k:'oc',c:'#1d4ed8',l:"Owner's Comp"},{k:'ab',c:'#b45309',l:'Add-backs'},{k:'rent',c:'#6d28d9',l:'Rent adj'}];
   const posOf=d=>keys.reduce((s,k)=>s+Math.max(0,d[k.k]||0),0);
   const negOf=d=>Math.min(0,d.rent||0);
   const maxV=Math.max(...data.map(posOf),1);
@@ -807,9 +807,9 @@ const T1 = ({state,set,primeRate,importTaxReturn}) => {
                   style={{background:'rgba(255,255,255,0.94)',color:'#1c1917',border:'1px solid #e4dcd2',borderRadius:4,padding:'3px 8px',fontSize:12,outline:'none'}}/>
                 {months>0&&<span style={{fontSize:11,color:'#57534e'}}>{months} month{months!==1?'s':''} of data</span>}
                 {annSDE>0&&(
-                  <span style={{marginLeft:'auto',fontSize:12,color:'#6d28d9',fontWeight:700}}>
+                  <span style={{marginLeft:'auto',fontSize:12,color:finMoneyColor(annSDE),fontWeight:700}}>
                     ✦ Annualized SDE: <span style={{fontFamily:'monospace'}}>{fmtD(annSDE)}</span>
-                    <span style={{fontSize:10,color:'#5b21b6',fontWeight:400,marginLeft:6}}>
+                    <span style={{fontSize:10,color:FIN_INK,fontWeight:400,marginLeft:6}}>
                       ({fmtD(calcSDE(state.ytdData).sde)} × {(12/months).toFixed(2)})
                     </span>
                   </span>
@@ -865,7 +865,7 @@ const T2 = ({state, set}) => {
   const base=[...years];
   if(ytdEnabled)base.push({...ytdData,year:'YTD'});
   const data=base.map(y=>{const c=calcSDE(y);return{year:String(y.year),revenue:c.rev,cogs:c.cogs,opx:c.opx,sde:c.sde};});
-  const charts=[{k:'revenue',l:'Total Sales / Revenue',c:'#C4592F'},{k:'cogs',l:'COGS / Cost of Sales',c:'#dc2626'},{k:'opx',l:'Operating Expenses',c:'#dc2626'},{k:'sde',l:'SDE Trend',c:'#C4592F'}];
+  const charts=[{k:'revenue',l:'Total Sales / Revenue',c:FIN_POS},{k:'cogs',l:'COGS / Cost of Sales',c:FIN_NEG},{k:'opx',l:'Operating Expenses',c:FIN_NEG},{k:'sde',l:'SDE Trend',c:FIN_POS}];
   return (
     <div>
       <h2 className="text-lg font-bold text-white mb-4">Dashboard</h2>
@@ -966,14 +966,14 @@ const T3 = ({state}) => {
         </div>
         <div className="card p-4">
           <h3 className="text-sm font-semibold text-gray-300 mb-3">SDE Trend</h3>
-          <LineChart data={chartData} dataKey="sde" color="#C4592F"/>
+          <LineChart data={chartData} dataKey="sde" color={FIN_POS}/>
         </div>
       </div>
       {/* Margin % Trends */}
       <div style={{marginBottom:4}}>
         <div style={{fontSize:11,fontWeight:700,color:'#44403c',textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:10}}>Margin Trends</div>
         <div className="grid grid-cols-3 gap-4">
-          {[{label:'Gross Margin %',k:'gm',color:'#1d4ed8'},{label:'EBITDA Margin %',k:'em',color:'#6d28d9'},{label:'SDE Margin %',k:'sm',color:'#C4592F'}].map(ch=>(
+          {[{label:'Gross Margin %',k:'gm',color:'#1d4ed8'},{label:'EBITDA Margin %',k:'em',color:'#6d28d9'},{label:'SDE Margin %',k:'sm',color:FIN_POS}].map(ch=>(
             <div key={ch.k} className="card p-4">
               <h3 className="text-sm font-semibold text-gray-300 mb-3">{ch.label}</h3>
               <BarChart data={marginData} dataKey={ch.k} color={ch.color} fmtAxis={pctFmt}/>
@@ -2669,7 +2669,7 @@ const WaterfallChart = ({steps}) => {
   const gap=innerW/steps.length;
   const barColor=s=>{
     if(s.type==='total'){
-      if(s.label==='SDE') return '#C4592F';
+      if(s.label==='SDE') return s.val<0||s.running<0?FIN_NEG:FIN_POS;
       if(s.label==='EBITDA') return '#6d28d9';
       if(s.label.includes('Profit')) return '#1d4ed8';
       return '#1d4ed8';
@@ -2813,7 +2813,7 @@ const TNarrative = ({state,narrative,setNarrative,narrativeStatus,setNarrativeSt
             </div>
             <div className="card p-4">
               <div style={{fontSize:11,color:'#57534e',fontWeight:600,marginBottom:8}}>SDE Trend</div>
-              <BarChart data={chartData} dataKey="sde" color="#C4592F"/>
+              <BarChart data={chartData} dataKey="sde" color={FIN_POS}/>
             </div>
           </div>
 
@@ -2825,7 +2825,7 @@ const TNarrative = ({state,narrative,setNarrative,narrativeStatus,setNarrativeSt
               </div>
               <WaterfallChart steps={wfSteps}/>
               <div style={{display:'flex',gap:16,marginTop:10,flexWrap:'wrap'}}>
-                {[['#dc2626','Subtraction'],['#44403c','I/T/D&A Addbacks'],['#1d4ed8','Owner Comp'],['#b45309','Other Add-Backs'],['#6d28d9','EBITDA'],['#C4592F','SDE']].map(([c,l])=>(
+                {[['#dc2626','Subtraction'],['#44403c','I/T/D&A Addbacks'],['#1d4ed8','Owner Comp'],['#b45309','Other Add-Backs'],['#6d28d9','EBITDA'],[FIN_POS,'SDE']].map(([c,l])=>(
                   <span key={l} style={{fontSize:10,color:'#57534e',display:'flex',alignItems:'center',gap:5}}>
                     <span style={{width:10,height:10,borderRadius:2,background:c,display:'inline-block'}}/>
                     {l}

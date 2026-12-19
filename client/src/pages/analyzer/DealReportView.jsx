@@ -80,7 +80,7 @@ function Bars({ chart }) {
         const h = Math.max(Math.abs(y - zero), 1);
         return (
           <g key={p.label}>
-            <rect x={x} y={top} width={bw} height={h} rx="2" fill={chart.color || '#C4592F'} />
+            <rect x={x} y={top} width={bw} height={h} rx="2" fill={p.value < 0 ? '#b91c1c' : (chart.color || '#166534')} />
             <text x={pad.l + gap * i + gap / 2} y={H - 8} textAnchor="middle" fontSize="12" fill="#57534e">{p.label}</text>
           </g>
         );
@@ -113,7 +113,7 @@ function Waterfall({ steps }) {
   const yAt = v => pad.t + innerH * (1 - (v - min) / range);
   const gap = innerW / bars.length;
   const bw = Math.max(12, gap * 0.6);
-  const color = b => b.label === 'SDE' ? '#C4592F' : b.label === 'EBITDA' ? '#6d28d9' : (b.value < 0 ? '#b91c1c' : '#1d4ed8');
+  const color = b => b.label === 'SDE' ? ((b.value < 0 || b.running < 0) ? '#b91c1c' : '#166534') : b.label === 'EBITDA' ? '#6d28d9' : (b.value < 0 ? '#b91c1c' : '#1d4ed8');
   const tick = v => {
     const a = Math.abs(v);
     const sign = v < 0 ? '-' : '';
