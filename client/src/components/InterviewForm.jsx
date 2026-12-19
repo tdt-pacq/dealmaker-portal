@@ -308,7 +308,7 @@ export default function InterviewForm({ deal, onUpdate }) {
   const sections = [
     'Executive Summary', 'Products & Services', 'Marketing', 'Sales',
     'Customers', 'Employees', 'Financials', 'Growth Opportunities',
-    'Transaction Details', 'Deal Team'
+    'Transaction Details', 'Advisors'
   ];
 
   return (
@@ -762,8 +762,8 @@ export default function InterviewForm({ deal, onUpdate }) {
             hint="Preferred buyer profile, special requirements, etc." />
         </Section>
 
-        {/* SECTION 10: DEAL TEAM */}
-        <Section num={10} title="Deal Team" id="section-10">
+        {/* SECTION 10: ADVISORS */}
+        <Section num={10} title="Advisors" id="section-10">
           <p style={{ fontSize: 13, color: '#57534e', marginBottom: 16 }}>
             Select team members to include in this deal's CBR. All Peterson Acquisitions team members shown below.
           </p>

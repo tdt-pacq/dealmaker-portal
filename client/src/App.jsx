@@ -42,7 +42,7 @@ function LoginScreen({ onLogin, error }) {
           <img src="/phoenix-icon.svg" alt="" width="80" height="92" />
           <div>
             <div className="login-brand-name">Dealmaker Portal</div>
-            <div className="login-brand-sub">Peterson Acquisitions — The Deal Team</div>
+            <div className="login-brand-sub">Peterson Acquisitions</div>
           </div>
         </div>
 

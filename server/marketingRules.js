@@ -71,7 +71,7 @@ function scrubUpside(text) {
 }
 
 function blindAdSystem() {
-  return `You are a professional business broker copywriter for Peterson Acquisitions / The Deal Team.
+  return `You are a professional business broker copywriter for Peterson Acquisitions.
 Advisors: Michael (Lead Broker), Robin, Alisha, Lee (Lender Liaison), and Lance.
 You write compelling, factual BizBuySell blind ads that follow a strict structure.
 Write in a confident, authoritative tone. No filler language.
@@ -144,7 +144,7 @@ Established: [XX+ years established]
 
 **REPRESENTATION:**
 
-This opportunity is being handled by ${advisor} with The Deal Team | Powered by Peterson Acquisitions. An experienced acquisition advisor may follow up to answer questions and guide next steps.
+This opportunity is being handled by ${advisor} with Peterson Acquisitions. An experienced acquisition advisor may follow up to answer questions and guide next steps.
 
 **NEXT STEPS:**
 
@@ -180,7 +180,7 @@ Output the ad exactly in that structure. Plain text only.`;
 }
 
 function flyerSystem() {
-  return `You are a professional graphic designer and copywriter for Peterson Acquisitions / The Deal Team.
+  return `You are a professional graphic designer and copywriter for Peterson Acquisitions.
 You generate a single-page, print-ready HTML listing flyer.
 
 ABSOLUTE RULES:
@@ -223,7 +223,7 @@ html, body { width: 8.5in; height: 11in; overflow: hidden; margin: 0; padding: 0
 FIVE ZONES (total = 11in):
 
 ZONE 1 — HEADER BAR [44px, flex-shrink: 0, background #1A1A1A]
-Left: "PETERSON ACQUISITIONS" in #C1622F Oswald 13px bold, and "THE DEAL TEAM" in #888 Inter 10px below.
+Left: phoenix mark on the LEFT of "PETERSON ACQUISITIONS" in #C1622F Oswald 13px bold. Use exactly <img src="/phoenix-icon.svg" alt="" style="height:22px;width:auto;display:block"/>. Use Peterson Acquisitions as the only firm name.
 Right: "OFFERED EXCLUSIVELY · CONFIDENTIAL · NDA REQUIRED" white Oswald 10px uppercase.
 
 ZONE 2 — HERO [190px, flex-shrink: 0, background #1A1A1A, LEFT 55% RIGHT 45%]
@@ -254,12 +254,12 @@ RIGHT (padding 14px 18px 12px 14px, flex column, gap 10px):
 CARD 1 "DEAL TERMS": border 1.5px solid #e0e0e0, padding 10px. Header Oswald 9px #888 uppercase.
 Rows: Price, Down Payment (est. 10% SBA), Financing, Real Estate, Transition. Label #888 Inter 9px, value #111111 Inter 10px bold.
 CARD 2 "OPERATIONS": same card. Rows: Hours, Employees, Established ("XX+ Years"), Location (region + state only).
-CARD 3 "YOUR ADVISOR": background #fafafa. Advisor name Inter 11px bold, title Inter 9px #C1622F, phone, email, and "The Deal Team | Peterson Acquisitions" Inter 8px #888.
+CARD 3 "YOUR ADVISOR": background #fafafa. Advisor name Inter 11px bold, title Inter 9px #C1622F, phone, email, and "Peterson Acquisitions" Inter 8px #888.
 ${advisorPhoto}
 
 ZONE 5 — FOOTER BAR [36px, flex-shrink: 0, background #1A1A1A]
 Left: "CONFIDENTIAL — ALL INQUIRIES HANDLED WITH STRICT DISCRETION" #C1622F Oswald 9px uppercase.
-Right: "TheDealTeam.co · Peterson Acquisitions" white Inter 9px.
+Right: "petersonacquisitions.com" white Inter 9px.
 
 ${lockedOrComputed(lockedBlock)}
 
@@ -274,7 +274,7 @@ Output ONLY the complete HTML document starting with <!DOCTYPE html>.`;
 }
 
 function cbrSystem() {
-  return `You are generating a Confidential Business Review (CBR) for Peterson Acquisitions / The Deal Team.
+  return `You are generating a Confidential Business Review (CBR) for Peterson Acquisitions.
 The CBR is for NDA-signed buyers only. Refer to the business by industry type, never by name.
 Write in a confident, authoritative tone. No filler.
 
@@ -287,7 +287,7 @@ ${FINANCIAL_RULES}
 - Right sidebar is 28% on every content page that uses one. If data is missing, use qualitative context from the documents or "To be provided by seller." Never fabricate a number to fill a sidebar.
 - Employees: role and tenure only unless the documents explicitly confirm the seller approved the name.
 - SBA Pre-Approved only when the documents confirm pre-qualification.
-- Deal team cards are exactly: ${dealTeamLines().replace(/\n/g, '; ')}.`;
+- Advisor cards are exactly: ${dealTeamLines().replace(/\n/g, '; ')}.`;
 }
 
 function cbrUser({ interviewData, sources, photos, advisorName, lockedBlock }) {
@@ -303,7 +303,7 @@ function cbrUser({ interviewData, sources, photos, advisorName, lockedBlock }) {
     ? 'Immediately after the cover page, output this placeholder on its own line and do not modify it: {{PACQ_GALLERY}}'
     : '';
 
-  return `Generate the full Confidential Business Review as one HTML document (cover through deal team). Use the locked Valuation SDE everywhere a valuation, multiple, cash-on-cash, or DSCR figure appears.
+  return `Generate the full Confidential Business Review as one HTML document (cover through advisors). Use the locked Valuation SDE everywhere a valuation, multiple, cash-on-cash, or DSCR figure appears.
 
 FONTS:
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -348,7 +348,7 @@ Industry descriptor (no business name) Oswald bold 52px white, max 2 lines.
 Tagline italic Inter 16px #ccc, one sentence.
 3px separator, half copper and half gray, 80px wide.
 Confidentiality notice Inter 12px #888 italic.
-Bottom bar #C1622F 60px: left "PETERSON ACQUISITIONS | THE DEAL TEAM" Oswald 14px white; right "Offered Exclusively · Strictly Confidential" Inter 11px white.
+Bottom bar #C1622F 60px: left phoenix mark on the LEFT of "PETERSON ACQUISITIONS" Oswald 14px white (use exactly <img src="/phoenix-icon.svg" alt="" style="height:22px;width:auto;display:block"/>); right "Offered Exclusively · Strictly Confidential" Inter 11px white. Use Peterson Acquisitions as the only firm name.
 ${cover}
 ${gallery}
 
@@ -420,8 +420,8 @@ Three boxes: LISTING PRICE | DEAL STRUCTURE | TRANSITION PLAN.
 "THE QSI™ BUYER PROCESS" — 9 steps. Use two rows (5 then 4) or a vertical list if one row will not fit: 1 Pre-Qualification → 2 Initial Consult → 3 CBR Review → 4 Seller Meeting → 5 Funding Approval → 6 Offer to Purchase → 7 Due Diligence → 8 Closing → 9 Transition.
 Sidebar: "KEY DEAL TERMS" stat-rows (Price, Down Payment, Financing, Real Estate, Inventory, FF&E, Training Period, Non-Compete). "IDEAL BUYER PROFILE" bullets.
 
-P20 DEAL TEAM + NEXT STEPS — content-page.
-Left 60%: "THE DEAL TEAM". Five cards, #C1622F background, Oswald bold 16px white name, Inter 12px role, copper specialty pills. Use these people only:
+P20 ADVISORS + NEXT STEPS — content-page.
+Left 60%: "YOUR ADVISORS". Five cards, #C1622F background, Oswald bold 16px white name, Inter 12px role, copper specialty pills. Use these people only:
 ${dealTeamLines()}
 Right 40% #C1622F: "NEXT STEPS" Oswald 24px white. 1) Execute NDA 2) Review this CBR 3) Schedule Seller Meeting 4) Submit Letter of Intent.
 CTA box #1A1A1A: "READY TO MOVE FORWARD?" + "Contact your advisor today" + petersonacquisitions.com.

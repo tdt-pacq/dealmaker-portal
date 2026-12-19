@@ -411,7 +411,7 @@ function seedTestDeal() {
       down_payment_pct: '10% SBA / 20-25% conventional',
       transition_plan: 'Seller will remain for 12 months as paid consultant. Full training included. Key employees committed to stay.',
       buyer_process_notes: 'Preferred buyer: owner-operator with management background. Industry experience preferred but not required.',
-      // Section 10: Deal Team
+      // Section 10: Advisors
       deal_team_members: ['Michael', 'Robin', 'Alisha', 'Lee', 'Lance'],
       seller_brand_color: '#2D5016'
     }),

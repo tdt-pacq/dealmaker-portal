@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Dealmaker Portal** — Internal tool for Peterson Acquisitions / The Deal Team. A full-stack web app that helps M&A advisors manage business listings, generate AI-powered marketing documents, research buyers, and produce legal documents (Offer to Purchase).
+**Dealmaker Portal** — Internal tool for Peterson Acquisitions. A full-stack web app that helps M&A advisors manage business listings, generate AI-powered marketing documents, research buyers, and produce legal documents (Offer to Purchase).
 
 Deployed on Render (dashboard.render.com). The server serves both the API and the React SPA in production. Persistent SQLite DB is at /data/pacq_deals.db (DB_PATH env var), mounted on a Render disk at /data.
 

@@ -34,13 +34,13 @@ function logoPaths() {
   const root = path.join(__dirname, '..');
   return {
     phoenix: path.join(root, 'client', 'public', 'phoenix-icon.png'),
-    // Full cobrand strip. Only the Peterson wordmark pixels are drawn.
+    // Legacy cobrand strip. Only the Peterson wordmark pixels are drawn.
     lockup: path.join(root, 'client', 'src', 'assets', 'peterson-logo.png'),
   };
 }
 
 // Glyph bounds of "PETERSON ACQUISITIONS" inside peterson-logo.png.
-// The same file also holds The Deal Team and a second phoenix; those are not used.
+// Unused cobrand pixels in that file are not drawn.
 const PETERSON_WORDMARK = { left: 508, top: 100, width: 474, height: 48 };
 
 async function loadBrand(assets = logoPaths()) {

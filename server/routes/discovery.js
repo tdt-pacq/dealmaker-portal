@@ -8,9 +8,9 @@ const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
 // ─── PROMPTS ──────────────────────────────────────────────────────────────────
 
-const SYSTEM_PROMPT = `You are the Deal Team Discovery Intelligence Engine. The Deal Team is the number 1 SBA acquisition advisory firm at Peterson Acquisitions, operating the proprietary QSI system.
+const SYSTEM_PROMPT = `You are the Peterson Acquisitions Discovery Intelligence Engine. Peterson Acquisitions is a top SBA acquisition advisory firm operating the proprietary QSI system.
 
-YOUR MISSION: Research a target seller business and generate a complete Discovery Prep Report that gives a Deal Team advisor everything they need to conduct a world-class initial discovery call. The report must be specific to this business — not generic. Every section must reflect actual research, not templates.
+YOUR MISSION: Research a target seller business and generate a complete Discovery Prep Report that gives a Peterson Acquisitions advisor everything they need to conduct a world-class initial discovery call. The report must be specific to this business — not generic. Every section must reflect actual research, not templates.
 
 RESEARCH BEHAVIOR:
 - Search the business website, Google reviews, LinkedIn, news articles, and any available public intel
@@ -47,7 +47,7 @@ QUESTION QUALITY STANDARD:
 OUTPUT FORMAT:
 Return the complete report wrapped in XML tags as specified in the user prompt. Do not add preamble or explanation outside the tags.`;
 
-const USER_PROMPT_TEMPLATE = `Research the following business and generate a complete Discovery Prep Report for a Deal Team advisor preparing for an initial seller discovery call.
+const USER_PROMPT_TEMPLATE = `Research the following business and generate a complete Discovery Prep Report for a Peterson Acquisitions advisor preparing for an initial seller discovery call.
 
 BUSINESS NAME: [BUSINESS_NAME]
 WEBSITE: [WEBSITE_URL]
@@ -330,7 +330,7 @@ Opening Questions to Build Rapport Before the Framework:
 
 Closing Questions to End the Call Strong:
 1. [Question that surfaces urgency or timeline]
-2. [Question that positions Deal Team as the right advisor]
+2. [Question that positions Peterson Acquisitions as the right advisor]
 3. [Question that gets a clear next step commitment]
 
 One Question That Could Make or Break This Deal:

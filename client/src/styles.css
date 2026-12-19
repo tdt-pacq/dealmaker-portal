@@ -1195,6 +1195,14 @@ label.flex {
   letter-spacing: -0.015em;
   white-space: nowrap;
 }
+.topbar-lockup .brand-lockup-name {
+  font-family: 'Oswald', var(--font-body);
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #1c1917;
+}
 .login-screen {
   min-height: 100vh;
   display: flex;
@@ -1248,18 +1256,14 @@ label.flex {
   text-transform: uppercase;
   color: #57534e;
 }
-.topbar-brand {
-  display: none;
+.topbar-lockup {
+  display: inline-flex;
   align-items: center;
-  position: absolute;
-  left: 68px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 2;
+  min-width: 0;
+  text-decoration: none;
 }
 @media (max-width: 1024px) {
-  .topbar-brand { display: inline-flex; }
-  .topbar-brand .brand-lockup-name { font-size: 14px; }
+  .topbar-lockup .brand-lockup-name { font-size: 14px; }
 }
 
 .doc-upload-grid {

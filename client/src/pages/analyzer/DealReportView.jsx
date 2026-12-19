@@ -1,5 +1,4 @@
 import React from 'react';
-import { LOGO_SRC } from '../../assets/logo';
 import { fmtMoney, fmtParen, fmtPct } from '@shared/dealReport.mjs';
 import { CollateralReportBlock } from './CollateralGapCard.jsx';
 import './dealReport.css';
@@ -190,9 +189,7 @@ export default function DealReportView({ report, onDownload, downloading, downlo
       <header className="deal-report-mast">
         <div className="deal-report-brand">
           <img className="deal-report-phoenix" src="/phoenix-icon.svg" alt="" />
-          <span className="deal-report-wordmark" role="img" aria-label="Peterson Acquisitions">
-            <img src={LOGO_SRC} alt="" />
-          </span>
+          <span className="deal-report-wordmark">Peterson Acquisitions</span>
         </div>
         <p className="deal-report-kicker">Confidential · QSI™ Market Price Analyzer</p>
         <h1>{report.meta.dealName}</h1>

@@ -211,7 +211,7 @@ tr.base td{background:#fff7f3;font-weight:700}
 @media print{body{padding:24px}@page{margin:0.5in;size:letter portrait}}
 </style></head><body>
 <h1>Commission Summary${s.dealName ? ' — ' + s.dealName : ''}</h1>
-<p class="subtitle">Generated ${date} · Peterson Acquisitions / The Deal Team</p>
+<p class="subtitle">Generated ${date} · Peterson Acquisitions</p>
 <div class="hero">
   <div>
     <div class="hero-label">Advisor Net Commission</div>
@@ -232,7 +232,7 @@ ${salePrice > 0 ? `<div class="section">
   <table><thead><tr><th>Sale Price</th><th>GCI</th><th>Advisor Net</th></tr></thead>
   <tbody>${sensitivityRows}</tbody></table>
 </div>` : ''}
-<div class="footer">QSI™ Commission Calculator · The Deal Team · Peterson Acquisitions</div>
+<div class="footer">QSI™ Commission Calculator · Peterson Acquisitions</div>
 <script>window.onload=()=>{window.print();}</script>
 </body></html>`;
 

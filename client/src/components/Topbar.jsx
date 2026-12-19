@@ -1,6 +1,5 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { LOGO_SRC } from '../assets/logo';
 
 export default function Topbar({ onMenuClick, menuOpen = false }) {
   return (
@@ -16,6 +15,7 @@ export default function Topbar({ onMenuClick, menuOpen = false }) {
       flexShrink: 0,
       zIndex: 100,
       position: 'relative',
+      padding: '0 var(--pad-card)',
     }}>
       {onMenuClick && (
         <button
@@ -30,11 +30,10 @@ export default function Topbar({ onMenuClick, menuOpen = false }) {
           </span>
         </button>
       )}
-      <Link to="/" className="brand-lockup topbar-brand" aria-label="Dealmaker Portal">
+      <Link to="/" className="brand-lockup topbar-lockup" aria-label="Peterson Acquisitions">
         <img src="/phoenix-icon.svg" alt="" width="64" height="74" />
-        <span className="brand-lockup-name">Dealmaker Portal</span>
+        <span className="brand-lockup-name">PETERSON ACQUISITIONS</span>
       </Link>
-      <img src={LOGO_SRC} alt="Peterson Acquisitions" style={{ height: 52, width: 'auto', maxWidth: '46%' }} />
     </div>
   );
 }

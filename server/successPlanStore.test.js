@@ -26,7 +26,7 @@ test('2027 seed matches workbook targets and edits roll forward', () => {
   assert.equal(view.kpis.deals_to_close, 68);
   assert.equal(view.kpis.pipeline_commission, 14800000);
   assert.equal(view.kpis.pipeline_deal_volume, 148000000);
-  assert.match(view.company.vision, /#1 SBA acquisition deal team/);
+  assert.match(view.company.vision, /#1 SBA acquisition firm/);
   assert.match(view.company.deal_values, /Dominate with Discipline/);
   assert.equal(view.company.wtf_number, '');
   assert.equal(view.company.five_year_goals.length, 5);
@@ -181,7 +181,7 @@ test('2027 seed matches workbook targets and edits roll forward', () => {
   assert.equal(robinAfter.priorities[0].body, 'Own seller meetings');
   assert.equal(robinAfter.dealmaker_edge, '');
   assert.equal(after.company.wtf_number, '$14.8M commission pipeline');
-  assert.match(after.company.vision, /#1 SBA acquisition deal team/);
+  assert.match(after.company.vision, /#1 SBA acquisition firm/);
   assert.equal(after.kpis.team_committed_gci_income, 5600000);
 
   assert.equal(seedSuccessPlans().backfilled, 0);

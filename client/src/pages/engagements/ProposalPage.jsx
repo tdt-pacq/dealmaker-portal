@@ -233,7 +233,7 @@ export default function ProposalPage() {
   }));
   const stackLabel = (item) => (typeof item === 'string' ? item : (item?.label || ''));
   const stackTerm = (item) => (typeof item === 'object' && item ? (item.representationTermMonths || '') : '');
-  const isCloseItem = (item, i) => i === 12 || /dedicated deal team through close/i.test(stackLabel(item));
+  const isCloseItem = (item, i) => i === 12 || /dedicated (deal team|peterson acquisitions team) through close/i.test(stackLabel(item));
   const hookBits = canEdit ? [
     proposal.analyzer_deal_slug && `MPA: ${proposal.analyzer_deal_slug}`,
     proposal.discovery_report_id && 'BIR linked',
@@ -275,7 +275,7 @@ export default function ProposalPage() {
       </nav>
 
       {/* 1 Cover */}
-      <Section id="cover" n="01" kicker="Peterson Acquisitions · The Deal Team" title="QSI™ Seller Exit System">
+      <Section id="cover" n="01" kicker="Peterson Acquisitions" title="QSI™ Seller Exit System">
         <div style={{
           fontFamily: 'Oswald, sans-serif', fontSize: 15, letterSpacing: 1.2,
           textTransform: 'uppercase', color: '#C4592F', marginBottom: 16,
@@ -629,7 +629,7 @@ export default function ProposalPage() {
           <li>Sellers, spouse, and CPA open this URL with no login. Brokers sign in to create, edit, or delete.</li>
         </ul>
         <div style={{ marginTop: 16, fontSize: 11, color: '#44403c', letterSpacing: 0.4 }}>
-          {cover.proposalId || 'Proposal'} · {cover.date || ''} · Peterson Acquisitions — The Deal Team
+          {cover.proposalId || 'Proposal'} · {cover.date || ''} · Peterson Acquisitions
         </div>
       </Section>
     </div>

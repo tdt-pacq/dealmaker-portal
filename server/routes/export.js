@@ -9,13 +9,20 @@ const { saveDocument } = require('../marketingEdit');
 
 const router = express.Router();
 
+function withLocalPhoenix(html) {
+  const phoenixPath = path.join(__dirname, '..', '..', 'client', 'public', 'phoenix-icon.svg');
+  if (!fs.existsSync(phoenixPath)) return html;
+  const fileUrl = 'file://' + phoenixPath;
+  return String(html).split('/phoenix-icon.svg').join(fileUrl);
+}
+
 async function renderToPDF(html, outputPath, singlePage = false) {
   const browser = await puppeteer.launch({
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
   });
   try {
     const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: 'networkidle0', timeout: 30000 });
+    await page.setContent(withLocalPhoenix(html), { waitUntil: 'networkidle0', timeout: 30000 });
     const pdfOptions = {
       path: outputPath,
       format: 'Letter',
