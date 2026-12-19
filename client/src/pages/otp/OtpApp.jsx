@@ -235,7 +235,7 @@ function PriceSummary({ f }) {
       alignItems: 'center',
       padding: '4px 0',
       borderBottom: '1px solid #e6dfd6',
-      color: accent ? '#C4592F' : bold ? '#1c1917' : '#57534e',
+      color: accent ? (parseNum(val) > 0 ? '#166534' : parseNum(val) < 0 ? '#b91c1c' : '#1c1917') : bold ? (parseNum(val) > 0 ? '#166534' : parseNum(val) < 0 ? '#b91c1c' : '#1c1917') : '#1c1917',
       fontWeight: bold ? 700 : 400,
       fontSize: accent ? 13 : 12,
     }}>
@@ -269,7 +269,7 @@ function PriceSummary({ f }) {
         padding: '6px 0 0',
         marginTop: 4,
         borderTop: '2px solid #C4592F',
-        color: '#C4592F',
+        color: totalPurchase > 0 ? '#166534' : totalPurchase < 0 ? '#b91c1c' : '#1c1917',
         fontWeight: 700,
         fontSize: 13.5,
       }}>

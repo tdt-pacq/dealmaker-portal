@@ -117,7 +117,7 @@ export function IndustryExtraSections({ ind, fin }) {
               <div key={rating.label} style={{ minWidth: 0 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 12, color: '#1c1917' }}>
                   <span style={{ minWidth: 0 }}>{rating.label}</span>
-                  <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#C4592F', fontVariantNumeric: 'tabular-nums' }}>{Number(rating.score).toFixed(1)}</span>
+                  <span style={{ fontFamily: 'monospace', fontWeight: 700, color: Number(rating.score) < 0 ? '#b91c1c' : '#1c1917', fontVariantNumeric: 'tabular-nums' }}>{Number(rating.score).toFixed(1)}</span>
                 </div>
                 <ScoreBar score={rating.score} />
                 {rating.scale && <div style={{ fontSize: 10, color: '#78716c', padding: '0 8px' }}>{rating.scale}</div>}

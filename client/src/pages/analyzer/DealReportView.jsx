@@ -1,6 +1,12 @@
 import React from 'react';
 import { fmtMoney, fmtParen, fmtPct } from '@shared/dealReport.mjs';
 import { CollateralReportBlock } from './CollateralGapCard.jsx';
+import { finFormattedColor } from '../../finColors.js';
+
+const SPREAD_INPUTS = new Set([
+  'Revenue', 'COGS / Cost of Sales', 'Operating Expenses',
+  '+ Interest', '+ Taxes', '+ Depreciation', '+ Amortization', "Owner's Compensation",
+]);
 import './dealReport.css';
 
 const neg = v => typeof v === 'string' && (v.startsWith('-') || v.startsWith('('));
@@ -23,14 +29,17 @@ function Table({ columns, rows, mostRecentYear }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map(row => (
+          {rows.map(row => {
+            const calculated = !SPREAD_INPUTS.has(row.label);
+            return (
             <tr key={row.label} className={row.isSde ? 'deal-report-sde' : undefined}>
               <td>{row.label}<RecentTag show={tagged(row.label)} /></td>
               {row.cells.map((cell, i) => (
-                <td key={i} className={neg(cell) ? 'num-neg' : undefined}>{cell}</td>
+                <td key={i} className={neg(cell) ? 'num-neg' : undefined} style={{ color: finFormattedColor(cell, { calculated }) }}>{cell}</td>
               ))}
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -146,7 +155,7 @@ function Kv({ label, value }) {
   return (
     <div className="deal-report-kv">
       <span>{label}</span>
-      <span className={neg(value) ? 'num-neg' : undefined}>{value}</span>
+      <span className={neg(value) ? 'num-neg' : undefined} style={{ color: finFormattedColor(value) }}>{value}</span>
     </div>
   );
 }
@@ -204,7 +213,7 @@ export default function DealReportView({ report, onDownload, downloading, downlo
             {report.summary.map(fig => (
               <div className="deal-report-fig" key={fig.label}>
                 <span>{fig.label}</span>
-                <strong>{fig.value}</strong>
+                <strong style={{ color: finFormattedColor(fig.value, { calculated: fig.label !== 'Revenue' }) }}>{fig.value}</strong>
                 {fig.note ? <small>{fig.note}</small> : null}
               </div>
             ))}
@@ -247,7 +256,7 @@ export default function DealReportView({ report, onDownload, downloading, downlo
             {report.multiples.map(card => (
               <div key={card.multiple} className={card.selected ? 'deal-report-card is-selected' : 'deal-report-card'}>
                 <span>{card.multiple.toFixed(1)}× SDE</span>
-                <b>{fmtMoney(card.price)}</b>
+                <b style={{ color: finFormattedColor(fmtMoney(card.price)) }}>{fmtMoney(card.price)}</b>
                 {card.selected && <small>Selected</small>}
               </div>
             ))}
@@ -457,7 +466,7 @@ export default function DealReportView({ report, onDownload, downloading, downlo
               ))}
               <div className="deal-report-total">
                 <span>Estimated net proceeds</span>
-                <strong>{fmtMoney(p.net)}</strong>
+                <strong style={{ color: finFormattedColor(fmtMoney(p.net)) }}>{fmtMoney(p.net)}</strong>
               </div>
             </>
           ) : <p>Sale price is not entered, so net proceeds are not calculated.</p>}
@@ -482,7 +491,7 @@ export default function DealReportView({ report, onDownload, downloading, downlo
               <Kv label={n.nextSdeEstimated ? 'Estimated next SDE (target price ÷ 3)' : 'Next business SDE (entered)'} value={fmtMoney(n.nextSDE)} />
               <div className="deal-report-total">
                 <span>Illustrated income difference</span>
-                <strong className={n.incomeIncrease < 0 ? 'num-neg' : undefined}>{fmtMoney(n.incomeIncrease)}</strong>
+                <strong className={n.incomeIncrease < 0 ? 'num-neg' : undefined} style={{ color: finFormattedColor(fmtMoney(n.incomeIncrease)) }}>{fmtMoney(n.incomeIncrease)}</strong>
               </div>
             </>
           ) : (

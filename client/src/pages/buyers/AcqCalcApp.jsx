@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { finMoneyColor } from '../../finColors.js';
 
 const CALC_LS_KEY = 'dealteam_acqcalc_v2';
 
@@ -211,12 +212,12 @@ export default function AcqCalcApp() {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
         <div className="card p-5">
           <div className="lbl" style={{ marginBottom: 6 }}>Business Purchase Price</div>
-          <div className="calc-field mono" style={{ fontSize: 24, fontWeight: 800, textAlign: 'right', marginBottom: 6 }}>{fmtD(price)}</div>
+          <div className="calc-field mono" style={{ fontSize: 24, fontWeight: 800, textAlign: 'right', marginBottom: 6, color: finMoneyColor(price) }}>{fmtD(price)}</div>
           <div style={{ fontSize: 12, color: '#57534e' }}>Based on {c.dpPct}% buyer equity injection</div>
         </div>
-        <div className="card p-5" style={{ borderColor: sde >= 0 ? '#C4592F' : '#dc2626' }}>
+        <div className="card p-5" style={{ borderColor: sde >= 0 ? '#C4592F' : '#b91c1c' }}>
           <div className="lbl" style={{ marginBottom: 6 }}>Annual Cash Flow (SDE)</div>
-          <div className="calc-field mono" style={{ fontSize: 24, fontWeight: 800, textAlign: 'right', marginBottom: 6, color: sde >= 0 ? '#C4592F' : '#dc2626' }}>{fmtD(sde)}</div>
+          <div className="calc-field mono" style={{ fontSize: 24, fontWeight: 800, textAlign: 'right', marginBottom: 6, color: c.mode === 'sde' ? '#1c1917' : finMoneyColor(sde) }}>{fmtD(sde)}</div>
           <div style={{ fontSize: 12, color: '#57534e' }}>Valued at {(c.multiple || 3).toFixed(1)}× cash flow</div>
         </div>
       </div>
@@ -227,7 +228,7 @@ export default function AcqCalcApp() {
         <div className="card p-4">
           <div className="lbl" style={{ marginBottom: 3 }}>SBA Loan ({sbaLoanPct}%)</div>
           <div style={{ fontSize: 11, color: '#57534e', marginBottom: 6 }}>{c.sbaRate}% / {c.sbaTerm}yr — {fmtD(sbaMoPmt)}/mo</div>
-          <div className="calc-field mono" style={{ fontSize: 18, fontWeight: 700, textAlign: 'right' }}>{fmtD(sbaLoan)}</div>
+          <div className="calc-field mono" style={{ fontSize: 18, fontWeight: 700, textAlign: 'right', color: finMoneyColor(sbaLoan) }}>{fmtD(sbaLoan)}</div>
         </div>
         {/* Seller Note */}
         <div className="card p-4">
@@ -235,21 +236,21 @@ export default function AcqCalcApp() {
           <div style={{ fontSize: 11, color: '#57534e', marginBottom: 6 }}>
             {c.carryMode === 'standby' ? 'Interest-only standby per SBA' : `Amortizing ${c.carryTerm}yr @ ${c.carryRate}%`}
           </div>
-          <div className="calc-field mono" style={{ fontSize: 18, fontWeight: 700, textAlign: 'right' }}>{fmtD(sellerNote)}</div>
+          <div className="calc-field mono" style={{ fontSize: 18, fontWeight: 700, textAlign: 'right', color: finMoneyColor(sellerNote) }}>{fmtD(sellerNote)}</div>
         </div>
         {/* Annual Debt Service */}
         <div className="card p-4">
           <div className="lbl" style={{ marginBottom: 3 }}>Annual Debt Service</div>
           <div style={{ fontSize: 11, color: '#57534e', marginBottom: 6 }}>SBA {fmtD(sbaAnnual)} + Carry {fmtD(carryAnnual)}</div>
-          <div className="calc-field mono" style={{ fontSize: 18, fontWeight: 700, textAlign: 'right' }}>{fmtD(totalDS)}</div>
+          <div className="calc-field mono" style={{ fontSize: 18, fontWeight: 700, textAlign: 'right', color: finMoneyColor(totalDS, { deduction: true }) }}>{fmtD(totalDS)}</div>
         </div>
         {/* Cash Flow After Debt */}
-        <div className="card p-4" style={{ borderColor: cfPositive ? '#C4592F' : '#dc2626' }}>
+        <div className="card p-4" style={{ borderColor: cfPositive ? '#C4592F' : '#b91c1c' }}>
           <div className="lbl" style={{ marginBottom: 3 }}>Cash Flow After Debt Service</div>
           <div style={{ fontSize: 11, color: '#57534e', marginBottom: 6 }}>&nbsp;</div>
           <div className="calc-field mono" style={{
             fontSize: 18, fontWeight: 700, textAlign: 'right',
-            color: cfPositive ? '#C4592F' : '#dc2626',
+            color: finMoneyColor(cfAfterDS),
             background: cfPositive ? undefined : '#fef2f2',
             borderColor: cfPositive ? undefined : '#5e1a1a',
           }}>{fmtD(cfAfterDS)}</div>
@@ -279,10 +280,10 @@ export default function AcqCalcApp() {
                 <tr key={row.y} style={{ background: i % 2 === 0 ? 'rgba(255,255,255,0.92)' : '#ffffff' }}>
                   <td style={{ padding: '10px 16px', color: '#1c1917', fontWeight: 600, textAlign: 'right' }}>{row.y}</td>
                   <td style={{ padding: '10px 16px', color: '#1c1917', fontFamily: 'monospace', textAlign: 'right' }}>{fmtD(row.balStart)}</td>
-                  <td style={{ padding: '10px 16px', color: '#57534e', fontFamily: 'monospace', textAlign: 'right' }}>{fmtD(row.intPaid)}</td>
-                  <td style={{ padding: '10px 16px', color: '#C4592F', fontFamily: 'monospace', textAlign: 'right' }}>{fmtD(row.principal)}</td>
+                  <td style={{ padding: '10px 16px', color: finMoneyColor(row.intPaid, { deduction: true }), fontFamily: 'monospace', textAlign: 'right' }}>{fmtD(row.intPaid)}</td>
+                  <td style={{ padding: '10px 16px', color: finMoneyColor(row.principal), fontFamily: 'monospace', textAlign: 'right' }}>{fmtD(row.principal)}</td>
                   <td style={{ padding: '10px 16px', color: '#1c1917', fontFamily: 'monospace', textAlign: 'right' }}>{fmtD(row.balEnd)}</td>
-                  <td style={{ padding: '10px 16px', color: '#C4592F', fontFamily: 'monospace', fontWeight: 700, textAlign: 'right' }}>{fmtD(row.equity)}</td>
+                  <td style={{ padding: '10px 16px', color: finMoneyColor(row.equity), fontFamily: 'monospace', fontWeight: 700, textAlign: 'right' }}>{fmtD(row.equity)}</td>
                 </tr>
               ))}
               <tr style={{ background: '#f7f3ee', borderTop: '1px solid #e6dfd6' }}>

@@ -22,6 +22,7 @@ import { buildDealReport, collateralFromState, computeNetProceeds, buildNlb, wor
 import CollateralGapCard from './CollateralGapCard.jsx';
 import { priorCalendarYear, weightPhrase, lookbackCap, applyYearWindow, migrateDealYears } from '@shared/dealYears.mjs';
 import { applyImportedIncome, blankYear, blankBs } from './taxImport.js';
+import { FIN_INK, FIN_NEG, finMoneyColor, finPctColor, isCalculatedSpreadRow } from '../../finColors.js';
 
 const { useState, useEffect, useMemo, useRef } = React;
 
@@ -139,6 +140,7 @@ const FinancialSpreadTable = ({years, ytdThrough='', mostRecentYear=null}) => {
     <tbody>
       {SPREAD_ROWS.map(([lbl,fn,bold])=>{
         const isSDE=lbl.startsWith("Seller");
+        const calculated=isCalculatedSpreadRow(lbl, bold, isSDE);
         return (
           <tr key={lbl} style={{borderBottom:`1px solid ${bold?'#e6dfd6':'#efe8e0'}`,background:isSDE?'#f8efe8':bold?'#f8efe8':'transparent'}}>
             <td style={{padding:'5px 0',color:isSDE?'#C4592F':bold?'#44403c':'#57534e',fontWeight:bold?600:400,fontSize:11}}>{lbl}</td>
@@ -149,14 +151,20 @@ const FinancialSpreadTable = ({years, ytdThrough='', mostRecentYear=null}) => {
               const v=fn(y), rev=calcSDE(y).rev;
               const va = hasAnn ? fn(annYd) : null;
               const annRev = hasAnn ? calcSDE(annYd).rev : 0;
+              const pctVal=lbl==='Revenue'?100:(rev>0?(v/rev*100):null);
               const p=lbl==='Revenue'?'100%':(rev>0?`${(v/rev*100).toFixed(1)}%`:'—');
+              const annPctVal=hasAnn?(lbl==='Revenue'?100:(annRev>0?(va/annRev*100):null)):null;
               const pa=hasAnn?(lbl==='Revenue'?'100%':(annRev>0?`${(va/annRev*100).toFixed(1)}%`:'—')):null;
+              const moneyColor=calculated?finMoneyColor(v):FIN_INK;
+              const annMoneyColor=calculated?finMoneyColor(va):FIN_INK;
+              const pctColor=pctVal==null?FIN_INK:finPctColor(pctVal);
+              const annPctColor=annPctVal==null?FIN_INK:finPctColor(annPctVal);
               return [
-                <td key={'y'+i} className={isSDE?'rpt-green':bold?'':'rpt-muted'} style={{textAlign:'right',padding:'5px 8px',fontFamily:'monospace',color:isSDE?'#C4592F':bold?'#1c1917':'#57534e',fontWeight:bold?600:400}}>{fmtD(v)}</td>,
+                <td key={'y'+i} className={v<0?'rpt-red':calculated&&v>0?'rpt-green':''} style={{textAlign:'right',padding:'5px 8px',fontFamily:'monospace',color:moneyColor,fontWeight:bold?600:400}}>{fmtD(v)}</td>,
                 hasAnn
-                  ? <td key={'y'+i+'ann'} style={{textAlign:'right',padding:'5px 8px',fontFamily:'monospace',color:isSDE?'#6d28d9':bold?'#6d28d9':'#5b21b6',fontWeight:bold?600:400,fontSize:10,fontStyle:'italic'}}>{fmtD(va)}</td>
+                  ? <td key={'y'+i+'ann'} style={{textAlign:'right',padding:'5px 8px',fontFamily:'monospace',color:annMoneyColor,fontWeight:bold?600:400,fontSize:10,fontStyle:'italic'}}>{fmtD(va)}</td>
                   : null,
-                <td key={'y'+i+'p'} className="rpt-muted" style={{textAlign:'right',padding:'5px 12px 5px 0',fontFamily:'monospace',color:'#44403c',fontSize:10}}>{hasAnn ? pa : p}</td>
+                <td key={'y'+i+'p'} style={{textAlign:'right',padding:'5px 12px 5px 0',fontFamily:'monospace',color:hasAnn?annPctColor:pctColor,fontSize:10}}>{hasAnn ? pa : p}</td>
               ];
             })}
           </tr>
@@ -243,7 +251,7 @@ const NI = ({value,onChange,placeholder='',disabled=false,cls=''}) => {
 };
 
 /* ── Calc display ──────────────────────────────────── */
-const CF = ({v,neg=false}) => <div className={`calc-field ${neg&&v<0?'text-red-400':''}`}>{(v===''||v===undefined)?'—':fmtD(v)}</div>;
+const CF = ({v,neg=false,deduction=false}) => <div className="calc-field" style={{color:deduction?finMoneyColor(v,{deduction:true}):finMoneyColor(v)}}>{(v===''||v===undefined)?'—':fmtD(v)}</div>;
 
 /* ── Toggle ────────────────────────────────────────── */
 const Tog = ({on,set,label}) => (
@@ -480,7 +488,7 @@ const RentNormBlock = ({yd, onChange, reVal=0}) => {
 
 /* ── Year Section ──────────────────────────────────── */
 const pctRev=(v,rev)=>rev>0?`${(v/rev*100).toFixed(1)}%`:'';
-const PctBadge=({v,rev})=>{ const p=pctRev(v,rev); return p?<span style={{fontSize:9,color:'#57534e',marginLeft:4}}>({p})</span>:null; };
+const PctBadge=({v,rev})=>{ const p=pctRev(v,rev); const n=rev>0?(Number(v)/Number(rev))*100:null; return p?<span style={{fontSize:9,color:n==null?FIN_INK:finPctColor(n),marginLeft:4}}>({p})</span>:null; };
 
 const YearSec = ({yd,onChange,onImport,reVal=0,yearEditable=true,mostRecentYear=null}) => {
   const c=calcSDE(yd);
@@ -521,7 +529,7 @@ const YearSec = ({yd,onChange,onImport,reVal=0,yearEditable=true,mostRecentYear=
           {onImport&&<button className="az-import-btn" onClick={e=>{e.stopPropagation();onImport();}} style={{background:'rgba(255,255,255,0.94)',color:'#57534e',border:'1px solid #e4dcd2',borderRadius:4,cursor:'pointer',whiteSpace:'nowrap'}}>Import PDF</button>}
           <div className="az-year-sde">
             <span className="text-sm text-gray-500">SDE</span>
-            <span className={`mono font-bold text-base ${c.sde>=0?'text-green-400':'text-red-400'}`}>{(pn(yd.revenue)||c.sde)?fmtD(c.sde):'—'}</span>
+            <span className="mono font-bold text-base" style={{color:finMoneyColor(c.sde)}}>{(pn(yd.revenue)||c.sde)?fmtD(c.sde):'—'}</span>
           </div>
         </div>
       </div>
@@ -594,7 +602,7 @@ const YearSec = ({yd,onChange,onImport,reVal=0,yearEditable=true,mostRecentYear=
           </div>
           <div className="mt-3 pt-3 border-t border-blue-900">
             <span className="lbl text-blue-400">SDE — Seller's Discretionary Earnings</span>
-            <div className={`calc-field text-lg font-bold mono ${c.sde>=0?'text-green-400':'text-red-400'}`}>{fmtD(c.sde)}</div>
+            <div className="calc-field text-lg font-bold mono" style={{color:finMoneyColor(c.sde)}}>{fmtD(c.sde)}</div>
           </div>
         </div>
       )}
@@ -637,7 +645,7 @@ const Analysis = ({state,set,primeRate}) => {
           </div>
           <div className="bg-gray-900 rounded p-4 mb-4">
             <span className="lbl">Selected SDE</span>
-            <div className="text-2xl font-bold text-green-400 mono">{fmtD(base)}</div>
+            <div className="text-2xl font-bold mono" style={{color:finMoneyColor(base)}}>{fmtD(base)}</div>
             <div className="text-sm text-gray-500 mt-1">
               {basisKey==='weighted'?`Weighted Avg SDE ${weightPhrase(Math.min(years.filter(y=>!isYtdYear(y)).length, lookbackCap(state.lookback)))}`:`Most Recent SDE${recentYr?` (${recentYr.year})`:''}`}
             </div>
@@ -656,7 +664,7 @@ const Analysis = ({state,set,primeRate}) => {
             {mults.map(m=>(
               <div key={m} className="az-fmv-row bg-gray-900 rounded mb-1.5">
                 <span className="text-sm text-gray-400">{m.toFixed(1)}× SDE</span>
-                <span className="mono text-base font-semibold text-blue-300">{fmtD(base*m)}</span>
+                <span className="mono text-base font-semibold" style={{color:finMoneyColor(base*m)}}>{fmtD(base*m)}</span>
               </div>
             ))}
             <button className="text-sm text-blue-400 hover:text-blue-300 mt-2"
@@ -675,11 +683,11 @@ const Analysis = ({state,set,primeRate}) => {
               const mo=pmt(loan), ann=mo*12;
               return (
                 <div key={m} className="bg-gray-900 rounded p-3 mb-2 text-sm">
-                  <div className="text-gray-300 font-semibold mb-2">{m.toFixed(1)}× — {fmtD(price)}</div>
+                  <div className="text-gray-300 font-semibold mb-2">{m.toFixed(1)}× — <span style={{color:finMoneyColor(price)}}>{fmtD(price)}</span></div>
                   <div className="az-loan-rows grid grid-cols-2 gap-x-2 gap-y-1">
-                    <span className="text-gray-500">Loan ({100-(dpPct||10)}% LTV):</span><span className="mono text-gray-300">{fmtD(loan)}</span>
-                    <span className="text-gray-500">Monthly Pmt:</span><span className="mono text-yellow-400">{fmtD(mo)}</span>
-                    <span className="text-gray-500">Annual DS:</span><span className="mono text-red-400">{fmtD(ann)}</span>
+                    <span className="text-gray-500">Loan ({100-(dpPct||10)}% LTV):</span><span className="mono" style={{color:finMoneyColor(loan)}}>{fmtD(loan)}</span>
+                    <span className="text-gray-500">Monthly Pmt:</span><span className="mono" style={{color:finMoneyColor(mo,{deduction:true})}}>{fmtD(mo)}</span>
+                    <span className="text-gray-500">Annual DS:</span><span className="mono" style={{color:finMoneyColor(ann,{deduction:true})}}>{fmtD(ann)}</span>
                   </div>
                 </div>
               );
@@ -901,23 +909,23 @@ const T3 = ({state}) => {
             <div className="space-y-3">
               <div className="flex justify-between items-center">
                 <span className="text-sm text-gray-400">EBITDA</span>
-                <span className="mono text-blue-400 text-base font-semibold">{fmtD(d.ebitda)}</span>
+                <span className="mono text-base font-semibold" style={{color:finMoneyColor(d.ebitda)}}>{fmtD(d.ebitda)}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-sm text-gray-400">Owner's Comp</span>
-                <span className="mono text-green-400 text-base font-semibold">{fmtD(d.oc)}</span>
+                <span className="mono text-base font-semibold" style={{color:FIN_INK}}>{fmtD(d.oc)}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-sm text-gray-400">Add-Backs</span>
-                <span className="mono text-yellow-400 text-base font-semibold">{fmtD(d.ab)}</span>
+                <span className="mono text-base font-semibold" style={{color:finMoneyColor(d.ab)}}>{fmtD(d.ab)}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-sm text-gray-400">Rent adjustment</span>
-                <span className="mono text-base font-semibold" style={{color:'#6d28d9'}}>{fmtD(d.rent)}</span>
+                <span className="mono text-base font-semibold" style={{color:finMoneyColor(d.rent)}}>{fmtD(d.rent)}</span>
               </div>
               <div className="flex justify-between items-center border-t border-gray-700 pt-3 mt-1">
                 <span className="text-base font-bold text-white">SDE</span>
-                <span className={`mono text-xl font-bold ${d.sde>=0?'text-green-400':'text-red-400'}`}>{fmtD(d.sde)}</span>
+                <span className="mono text-xl font-bold" style={{color:finMoneyColor(d.sde)}}>{fmtD(d.sde)}</span>
               </div>
             </div>
           </div>
@@ -927,11 +935,11 @@ const T3 = ({state}) => {
           <div className="space-y-3">
             <div>
               <div className="text-sm text-gray-400 mb-1">Weighted Avg SDE</div>
-              <div className={`mono font-bold text-xl ${wtd>=0?'text-green-400':'text-red-400'}`}>{fmtD(wtd)}</div>
+              <div className="mono font-bold text-xl" style={{color:finMoneyColor(wtd)}}>{fmtD(wtd)}</div>
             </div>
             <div className="border-t border-gray-700 pt-3">
               <div className="text-sm text-gray-400 mb-1">Most Recent SDE</div>
-              <div className={`mono font-bold text-xl ${recent>=0?'text-green-400':'text-red-400'}`}>{fmtD(recent)}</div>
+              <div className="mono font-bold text-xl" style={{color:finMoneyColor(recent)}}>{fmtD(recent)}</div>
             </div>
             {/* Revenue growth */}
             {sortedRevYears.length>=2&&(()=>{
@@ -942,7 +950,7 @@ const T3 = ({state}) => {
                   {rows.slice(1).map((y,i)=>{
                     const prev=calcSDE(rows[i]).rev, cur=calcSDE(y).rev;
                     const g=prev>0?((cur-prev)/prev*100):0;
-                    return <div key={y.year} style={{fontSize:11,fontFamily:'monospace',color:g>=0?'#C4592F':'#dc2626'}}>{rows[i].year}→{y.year}: {g>=0?'+':''}{g.toFixed(1)}%</div>;
+                    return <div key={y.year} style={{fontSize:11,fontFamily:'monospace',color:finPctColor(g)}}>{rows[i].year}→{y.year}: {g>=0?'+':''}{g.toFixed(1)}%</div>;
                   })}
                 </div>
               ):null;
@@ -991,9 +999,9 @@ const TRatios = ({state}) => {
   const pct=(n,d)=>d>0?n/d*100:null;
   const days=(n,d)=>d>0?n/d*365:null;
   // color: green/yellow/red for ascending thresholds
-  const gc=(v,g,o)=>v==null?'#44403c':v>=g?'#C4592F':v>=o?'#b45309':'#dc2626';
-  // color: green/yellow/red for descending thresholds (lower is better)
-  const rc=(v,g,o)=>v==null?'#44403c':v<=g?'#C4592F':v<=o?'#b45309':'#dc2626';
+  const gc=(v)=>v==null?'#44403c':finPctColor(v);
+  // Non-money calculated ratios stay ink unless negative.
+  const rc=(v)=>v==null?'#44403c':finPctColor(v);
   const fP=v=>v==null?'—':v.toFixed(1)+'%';
   const fR=v=>v==null?'—':v.toFixed(2)+'x';
   const fD=v=>v==null?'—':v.toFixed(0)+' d';
@@ -1180,7 +1188,7 @@ const T4 = ({state,set}) => {
                 {loanStructure==='504'&&reVal>0?(
                   <>
                     <div className="text-xs text-gray-500 mt-0.5">{fmtD(bizMoPmt)}/mo 7(a) ({loanAmort}yr) + {fmtD(reMoPmt)}/mo 504 ({reAmort||25}yr @ {re504Rate||6.5}%)</div>
-                    <div className="text-xs font-bold mt-0.5" style={{color:'#C4592F'}}>= {fmtD(bizMoPmt+reMoPmt)}/mo SBA</div>
+                    <div className="text-xs font-bold mt-0.5" style={{color:finMoneyColor(bizMoPmt+reMoPmt,{deduction:true})}}>= {fmtD(bizMoPmt+reMoPmt)}/mo SBA</div>
                   </>
                 ):(
                   <div className="text-xs text-gray-500 mt-0.5">
@@ -1189,7 +1197,7 @@ const T4 = ({state,set}) => {
                   </div>
                 )}
                 {ppMo>0&&<div className="text-xs text-gray-500 mt-0.5">+ {fmtD(ppMo)}/mo pari passu ({ppAmort}yr @ {ppRate}%)</div>}
-                {(ppMo>0||reMoPmt>0)&&<div className="text-xs font-bold mt-0.5" style={{color:'#C4592F'}}>= {fmtD(monthlyLoan)}/mo total</div>}
+                {(ppMo>0||reMoPmt>0)&&<div className="text-xs font-bold mt-0.5" style={{color:finMoneyColor(monthlyLoan,{deduction:true})}}>= {fmtD(monthlyLoan)}/mo total</div>}
               </div>
             )}
             </div>
@@ -1206,13 +1214,13 @@ const T4 = ({state,set}) => {
                     <div><span className="lbl">Note Rate (%)</span><NI value={su.sfRate} onChange={v=>setSU('sfRate',v)} placeholder="0.00"/></div>
                     <div><span className="lbl">Term (yrs)</span><NI value={su.sfAmort} onChange={v=>setSU('sfAmort',v)} placeholder="0"/></div>
                   </div>
-                  {sfPmt>0&&<div><span className="lbl">Monthly Payment (auto)</span><CF v={sfPmt}/><div className="text-xs text-gray-500 mt-0.5">{fmtD(sfAnn)}/yr — included in DSCR</div></div>}
+                  {sfPmt>0&&<div><span className="lbl">Monthly Payment (auto)</span><CF v={sfPmt} deduction/><div className="text-xs text-gray-500 mt-0.5">{fmtD(sfAnn)}/yr — included in DSCR</div></div>}
                 </>}
               </div>
             </div>
             <div className="border-t border-gray-700 pt-2 flex justify-between">
               <span className="text-xs font-bold text-gray-300">Total Sources</span>
-              <span className="mono font-bold text-green-400">{fmtD(totalSrc)}</span>
+              <span className="mono font-bold" style={{color:finMoneyColor(totalSrc)}}>{fmtD(totalSrc)}</span>
             </div>
           </div>
         </div>
@@ -1234,18 +1242,18 @@ const T4 = ({state,set}) => {
             <div><span className="lbl">Working Capital</span><NI value={su.wc} onChange={v=>setSU('wc',v)} placeholder="0"/></div>
             <div><span className="lbl">Accounts Receivable (if applicable)</span><NI value={su.arVal} onChange={v=>setSU('arVal',v)} placeholder="0"/></div>
             <div><span className="lbl">Inventory (if applicable)</span><NI value={su.invVal} onChange={v=>setSU('invVal',v)} placeholder="0"/></div>
-            <div><span className="lbl">SBA Guarantee Fee (auto, 3.5% of 75% of loan)</span><CF v={guarFee}/></div>
+            <div><span className="lbl">SBA Guarantee Fee (auto, 3.5% of 75% of loan)</span><CF v={guarFee} deduction/></div>
             <div><span className="lbl">Closing Costs / Fees</span><NI value={su.closing} onChange={v=>setSU('closing',v)} placeholder="15,000"/></div>
             <div className="border-t border-gray-700 pt-2 flex justify-between">
               <span className="text-xs font-bold text-gray-300">Total Uses</span>
-              <span className="mono font-bold text-red-400">{fmtD(totalUses)}</span>
+              <span className="mono font-bold" style={{color:finMoneyColor(totalUses,{deduction:true})}}>{fmtD(totalUses)}</span>
             </div>
           </div>
         </div>
       </div>
       <div className="card p-3 mt-3 flex justify-between items-center">
         <span className="text-xs text-gray-400">Sources vs. Uses Variance</span>
-        <span className={`mono font-bold ${Math.abs(totalSrc-totalUses)<1?'text-green-400':totalSrc>totalUses?'text-green-400':'text-red-400'}`}>{fmtD(totalSrc-totalUses)}</span>
+        <span className="mono font-bold" style={{color:finMoneyColor(totalSrc-totalUses)}}>{fmtD(totalSrc-totalUses)}</span>
       </div>
 
       {/* Loan Structure & Pari Passu */}
@@ -1282,7 +1290,7 @@ const T4 = ({state,set}) => {
             <div><span className="lbl">Rate (%)</span><NI value={ppRate||7.5} onChange={v=>set({...state,ppRate:v})} placeholder="7.50"/></div>
             <div><span className="lbl">Term (yrs)</span><NI value={ppAmort||10} onChange={v=>set({...state,ppAmort:v})} placeholder="10"/></div>
           </div>
-          {ppMo>0&&<div className="text-xs mt-1" style={{color:'#b45309'}}>{fmtD(ppMo)}/mo pari passu — included in all debt service calculations</div>}
+          {ppMo>0&&<div className="text-xs mt-1" style={{color:finMoneyColor(ppMo,{deduction:true})}}>{fmtD(ppMo)}/mo pari passu — included in all debt service calculations</div>}
         </div>
       </div>
     </div>
@@ -1423,19 +1431,19 @@ const T5 = ({state,set,primeRate}) => {
                 <div key={`dscr-${i}`} className={`card p-4 ${dbg}`}>
                   <div className="flex items-center justify-between mb-3">
                     <span className="font-bold text-white text-base">{yd.year}<RecentTag show={isRecentCol(yd.year, state.mostRecentYear)} /></span>
-                    <div className="text-right"><div className="text-xs text-gray-400">{yd.year} SDE</div><div className={`mono font-bold ${sde>=0?'text-green-400':'text-red-400'}`}>{fmtD(sde)}</div></div>
+                    <div className="text-right"><div className="text-xs text-gray-400">{yd.year} SDE</div><div className="mono font-bold" style={{color:finMoneyColor(sde)}}>{fmtD(sde)}</div></div>
                   </div>
                   <div className="space-y-2 text-xs">
-                    <div><span className="lbl">Deal Monthly Payment</span><div className="mono text-yellow-400">{fmtD(dealMonthly)}</div></div>
-                    <div><span className="lbl">Deal Annual Debt Service</span><div className="mono text-red-400">{fmtD(dealAnn)}</div></div>
-                    {sfAnn>0&&<div><span className="lbl">Incl. Seller Note Annual Service</span><div className="mono text-red-400">{fmtD(sfAnn)}</div></div>}
+                    <div><span className="lbl">Deal Monthly Payment</span><div className="mono" style={{color:finMoneyColor(dealMonthly,{deduction:true})}}>{fmtD(dealMonthly)}</div></div>
+                    <div><span className="lbl">Deal Annual Debt Service</span><div className="mono" style={{color:finMoneyColor(dealAnn,{deduction:true})}}>{fmtD(dealAnn)}</div></div>
+                    {sfAnn>0&&<div><span className="lbl">Incl. Seller Note Annual Service</span><div className="mono" style={{color:finMoneyColor(sfAnn,{deduction:true})}}>{fmtD(sfAnn)}</div></div>}
                     <div className="border-t border-gray-700 pt-2">
                       <span className="lbl">DSCR ({yd.year} SDE before buyer salary ÷ debt service)</span>
-                      <div className={`mono font-bold text-xl ${dc}`}>{dscr>0?dscr.toFixed(2):'—'}</div>
+                      <div className="mono font-bold text-xl" style={{color:finPctColor(dscr)}}>{dscr>0?dscr.toFixed(2):'—'}</div>
                       <div className={`text-xs ${dc}`}>{lbl}</div>
                       <div className="text-gray-600 mt-1">≥{t.green} on target · ≥{t.yellow} monitor · below minimum</div>
                     </div>
-                    <div><span className="lbl">Max price @ {dscrMin}× after buyer salary</span><div className="mono text-blue-400">{mp>0?fmtD(mp):'—'}</div></div>
+                    <div><span className="lbl">Max price @ {dscrMin}× after buyer salary</span><div className="mono" style={{color:mp>0?finMoneyColor(mp):FIN_INK}}>{mp>0?fmtD(mp):'—'}</div></div>
                   </div>
                 </div>
               );
@@ -1455,16 +1463,16 @@ const T5 = ({state,set,primeRate}) => {
               <div key={`dscr2-${i}`} className={`card p-4 ${dbg}`}>
                 <div className="flex items-center justify-between mb-3">
                   <span className="font-bold text-white text-base">{yd.year}<RecentTag show={isRecentCol(yd.year, state.mostRecentYear)} /></span>
-                  <div className="text-right"><div className="text-xs text-gray-400">{yd.year} SDE before salary</div><div className={`mono font-bold ${sde>=0?'text-green-400':'text-red-400'}`}>{fmtD(sde)}</div></div>
+                  <div className="text-right"><div className="text-xs text-gray-400">{yd.year} SDE before salary</div><div className="mono font-bold" style={{color:finMoneyColor(sde)}}>{fmtD(sde)}</div></div>
                 </div>
                 <div className="space-y-2 text-xs">
                   <div className="border-t border-gray-700 pt-2">
                     <span className="lbl">DSCR</span>
-                    <div className={`mono font-bold text-xl ${dc}`}>—</div>
+                    <div className="mono font-bold text-xl" style={{color:FIN_INK}}>—</div>
                     <div className={`text-xs ${dc}`}>{lbl}</div>
                     <div className="text-gray-600 mt-1">≥{t.green} on target · ≥{t.yellow} monitor · below minimum. No market price and no SDE, so no debt service is calculated.</div>
                   </div>
-                  <div><span className="lbl">Max price @ {dscrMin}× after buyer salary</span><div className="mono text-blue-400">{mp>0?fmtD(mp):'—'}</div></div>
+                  <div><span className="lbl">Max price @ {dscrMin}× after buyer salary</span><div className="mono" style={{color:mp>0?finMoneyColor(mp):FIN_INK}}>{mp>0?fmtD(mp):'—'}</div></div>
                 </div>
               </div>
             );
@@ -1481,10 +1489,10 @@ const T5 = ({state,set,primeRate}) => {
         </div>
         {stress.atWorkingPrice&&stress.atWorkingPrice.price>0&&(
           <div className="az-rent-grid" style={{marginTop:'var(--gap-field)'}}>
-            <div><span className="lbl">Market price</span><div className="mono font-bold">{fmtD(stress.atWorkingPrice.price)}</div></div>
-            <div><span className="lbl">SDE after buyer salary</span><div className="mono font-bold">{fmtD(stress.after)}</div></div>
-            <div><span className="lbl">DSCR after buyer salary</span><div className="mono font-bold">{stress.atWorkingPrice.dscrAfterSalary==null?'—':stress.atWorkingPrice.dscrAfterSalary.toFixed(2)}</div></div>
-            <div><span className="lbl">Cash left after salary, debt, {stress.contingencyPct}% contingency</span><div className="mono font-bold">{fmtD(stress.atWorkingPrice.cashLeft)}</div></div>
+            <div><span className="lbl">Market price</span><div className="mono font-bold" style={{color:finMoneyColor(stress.atWorkingPrice.price)}}>{fmtD(stress.atWorkingPrice.price)}</div></div>
+            <div><span className="lbl">SDE after buyer salary</span><div className="mono font-bold" style={{color:finMoneyColor(stress.after)}}>{fmtD(stress.after)}</div></div>
+            <div><span className="lbl">DSCR after buyer salary</span><div className="mono font-bold" style={{color:stress.atWorkingPrice.dscrAfterSalary==null?FIN_INK:finPctColor(stress.atWorkingPrice.dscrAfterSalary)}}>{stress.atWorkingPrice.dscrAfterSalary==null?'—':stress.atWorkingPrice.dscrAfterSalary.toFixed(2)}</div></div>
+            <div><span className="lbl">Cash left after salary, debt, {stress.contingencyPct}% contingency</span><div className="mono font-bold" style={{color:finMoneyColor(stress.atWorkingPrice.cashLeft)}}>{fmtD(stress.atWorkingPrice.cashLeft)}</div></div>
           </div>
         )}
       </div>
@@ -1502,12 +1510,12 @@ const T5 = ({state,set,primeRate}) => {
                 return (
                   <tr key={row.multiple} className="border-b border-gray-800">
                     <td className="py-1.5 pr-3 text-gray-400">{row.multiple.toFixed(1)}×</td>
-                    <td className="py-1.5 pr-3 text-right mono">{fmtD(row.price)}</td>
-                    <td className="py-1.5 pr-3 text-right mono">{fmtD(row.loan)}</td>
-                    <td className="py-1.5 pr-3 text-right mono text-yellow-400">{fmtD(row.monthly)}</td>
-                    <td className="py-1.5 pr-3 text-right mono text-red-400">{fmtD(row.annual)}</td>
-                    <td className={`py-1.5 pr-3 text-right mono font-bold ${dcFor(dscr,2)}`}>{dscr?dscr.toFixed(2):'—'}</td>
-                    <td className="py-1.5 text-right mono">{fmtD(row.cashLeft)}</td>
+                    <td className="py-1.5 pr-3 text-right mono" style={{color:finMoneyColor(row.price)}}>{fmtD(row.price)}</td>
+                    <td className="py-1.5 pr-3 text-right mono" style={{color:finMoneyColor(row.loan)}}>{fmtD(row.loan)}</td>
+                    <td className="py-1.5 pr-3 text-right mono" style={{color:finMoneyColor(row.monthly,{deduction:true})}}>{fmtD(row.monthly)}</td>
+                    <td className="py-1.5 pr-3 text-right mono" style={{color:finMoneyColor(row.annual,{deduction:true})}}>{fmtD(row.annual)}</td>
+                    <td className="py-1.5 pr-3 text-right mono font-bold" style={{color:dscr?finPctColor(dscr):FIN_INK}}>{dscr?dscr.toFixed(2):'—'}</td>
+                    <td className="py-1.5 text-right mono" style={{color:finMoneyColor(row.cashLeft)}}>{fmtD(row.cashLeft)}</td>
                   </tr>
                 );
               })}
@@ -1525,10 +1533,16 @@ const T6 = ({state,set,importBalanceSheet}) => {
   const setBS=(yi,f,v)=>{const nb=state.years.map((_,i)=>bsArr[i]?{...bsArr[i]}:blankBs());nb[yi]={...nb[yi],[f]:v};set({...state,bs:nb});};
   const assetFields=[['cash','Cash'],['ar','Accounts Receivable'],['inv','Inventory'],['ca','Total Current Assets'],['ta','Total Assets']];
   const liabFields=[['ap','Accounts Payable'],['cl','Total Current Liabilities'],['tl','Total Liabilities'],['nw','Net Worth / Equity'],['capex','Capital Expenditures']];
-  const ratioRow=(label,vals)=>(
+  const ratioRow=(label,vals,money=false)=>(
     <tr key={label} className="border-b border-gray-800">
       <td className="py-2 text-gray-400 text-xs pr-4" style={{width:'40%'}}>{label}</td>
-      {vals.map((v,i)=><td key={i} className="py-2 text-right mono text-blue-300 text-xs px-2">{v}</td>)}
+      {vals.map((v,i)=>{
+        const text=String(v??'');
+        const negative=text.startsWith('-')||text.startsWith('(');
+        const zero=text==='—'||text==='$0'||text==='0';
+        const color=negative?FIN_NEG:(money&&!zero?finMoneyColor(1):FIN_INK);
+        return <td key={i} className="py-2 text-right mono text-xs px-2" style={{color}}>{v}</td>;
+      })}
     </tr>
   );
   const ratios=bsArr.map((bs,i)=>{
@@ -1578,8 +1592,8 @@ const T6 = ({state,set,importBalanceSheet}) => {
             {ratioRow('Days Payable',ratios.map(r=>r.dAP>0?r.dAP.toFixed(1)+' d':'—'))}
             {ratioRow('Days Inventory',ratios.map(r=>r.dInv>0?r.dInv.toFixed(1)+' d':'—'))}
             {ratioRow('Operating Cycle',ratios.map(r=>(r.dAR+r.dInv)>0?(r.dAR+r.dInv).toFixed(1)+' d':'—'))}
-            {ratioRow('Working Capital',ratios.map(r=>r.wc!==0?fmtD(r.wc):'—'))}
-            {ratioRow('Net Worth Chg',ratios.map(r=>r.nwChg!==null?fmtD(r.nwChg):'—'))}
+            {ratioRow('Working Capital',ratios.map(r=>r.wc!==0?fmtD(r.wc):'—'), true)}
+            {ratioRow('Net Worth Chg',ratios.map(r=>r.nwChg!==null?fmtD(r.nwChg):'—'), true)}
           </tbody>
         </table>
         </div>
@@ -1629,7 +1643,7 @@ const TIndustry = ({state,set,importIndustryReport}) => {
       <td className="py-2 text-gray-400 text-xs pr-3" style={{width:'30%'}}>{label}</td>
       <td className="py-2 text-right mono text-purple-300 text-xs px-2" style={{width:'17%'}}>{bench!=null&&bench!==''?fmt(pn(bench)):'—'}</td>
       {yearVals.map((v,i)=>(
-        <td key={i} className="py-2 text-right mono text-xs px-2" style={{width:'17%',color:v!==null?'#1c1917':'#44403c'}}>
+        <td key={i} className="py-2 text-right mono text-xs px-2" style={{width:'17%',color:v!==null?finPctColor(v):'#44403c'}}>
           {v!==null?fmt(v):'—'}{badge(v,pn(bench),higherBetter)}
         </td>
       ))}
@@ -1731,13 +1745,13 @@ const TIndustry = ({state,set,importIndustryReport}) => {
           <div style={{marginTop:12,padding:'10px 12px',background:'#f7f3ee',borderRadius:6,border:'1px solid #e6dfd6'}}>
             <div style={{fontSize:10,color:'#57534e',marginBottom:6,fontWeight:600}}>IMPLIED VALUE RANGE (based on most recent SDE of {fmtD(recSDE)})</div>
             <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:8}}>
-              {pn(ind.sdeMultUnder1M)>0&&<div style={{textAlign:'center'}}><div style={{fontSize:9,color:'#57534e'}}>Under $1M tier</div><div style={{color:'#6d28d9',fontWeight:700,fontSize:13}}>{fmtD(recSDE*pn(ind.sdeMultUnder1M))}</div><div style={{fontSize:9,color:'#44403c'}}>{pn(ind.sdeMultUnder1M).toFixed(2)}× SDE</div></div>}
-              {pn(ind.sdeMult1to5M)>0&&<div style={{textAlign:'center'}}><div style={{fontSize:9,color:'#57534e'}}>$1M–$5M tier</div><div style={{color:'#6d28d9',fontWeight:700,fontSize:13}}>{fmtD(recSDE*pn(ind.sdeMult1to5M))}</div><div style={{fontSize:9,color:'#44403c'}}>{pn(ind.sdeMult1to5M).toFixed(2)}× SDE</div></div>}
-              {pn(ind.sdeMultOver5M)>0&&<div style={{textAlign:'center'}}><div style={{fontSize:9,color:'#57534e'}}>Over $5M tier</div><div style={{color:'#6d28d9',fontWeight:700,fontSize:13}}>{fmtD(recSDE*pn(ind.sdeMultOver5M))}</div><div style={{fontSize:9,color:'#44403c'}}>{pn(ind.sdeMultOver5M).toFixed(2)}× SDE</div></div>}
+              {pn(ind.sdeMultUnder1M)>0&&<div style={{textAlign:'center'}}><div style={{fontSize:9,color:'#57534e'}}>Under $1M tier</div><div style={{color:finMoneyColor(recSDE*pn(ind.sdeMultUnder1M)),fontWeight:700,fontSize:13}}>{fmtD(recSDE*pn(ind.sdeMultUnder1M))}</div><div style={{fontSize:9,color:'#44403c'}}>{pn(ind.sdeMultUnder1M).toFixed(2)}× SDE</div></div>}
+              {pn(ind.sdeMult1to5M)>0&&<div style={{textAlign:'center'}}><div style={{fontSize:9,color:'#57534e'}}>$1M–$5M tier</div><div style={{color:finMoneyColor(recSDE*pn(ind.sdeMult1to5M)),fontWeight:700,fontSize:13}}>{fmtD(recSDE*pn(ind.sdeMult1to5M))}</div><div style={{fontSize:9,color:'#44403c'}}>{pn(ind.sdeMult1to5M).toFixed(2)}× SDE</div></div>}
+              {pn(ind.sdeMultOver5M)>0&&<div style={{textAlign:'center'}}><div style={{fontSize:9,color:'#57534e'}}>Over $5M tier</div><div style={{color:finMoneyColor(recSDE*pn(ind.sdeMultOver5M)),fontWeight:700,fontSize:13}}>{fmtD(recSDE*pn(ind.sdeMultOver5M))}</div><div style={{fontSize:9,color:'#44403c'}}>{pn(ind.sdeMultOver5M).toFixed(2)}× SDE</div></div>}
             </div>
             {askPrice>0&&<div style={{marginTop:8,paddingTop:8,borderTop:'1px solid #e6dfd6',fontSize:11,color:'#57534e'}}>
-              Asking price: <span style={{color:'#b45309',fontWeight:700}}>{fmtD(askPrice)}</span>
-              {tierSDE>0&&<span style={{marginLeft:12}}>vs. {tierLabel} tier implied: <span style={{fontWeight:700,color:askPrice<=recSDE*tierSDE*1.1?'#C4592F':'#dc2626'}}>{fmtD(recSDE*tierSDE)}</span></span>}
+              Asking price: <span style={{color:FIN_INK,fontWeight:700}}>{fmtD(askPrice)}</span>
+              {tierSDE>0&&<span style={{marginLeft:12}}>vs. {tierLabel} tier implied: <span style={{fontWeight:700,color:finMoneyColor(recSDE*tierSDE)}}>{fmtD(recSDE*tierSDE)}</span></span>}
             </div>}
           </div>
         )}
@@ -1906,8 +1920,8 @@ const TBuyerROI = ({state,set}) => {
             </button>
           ))}
         </div>
-        <span style={{fontSize:11,color:'#1d4ed8',fontFamily:'monospace'}}>{fmtD(sde)}</span>
-        <span style={{fontSize:11,color:'#57534e',marginLeft:4}}>· Asking Price: <span style={{color:'#1d4ed8'}}>{fmtD(mp)}</span></span>
+        <span style={{fontSize:11,color:finMoneyColor(sde),fontFamily:'monospace'}}>{fmtD(sde)}</span>
+        <span style={{fontSize:11,color:'#57534e',marginLeft:4}}>· Asking Price: <span style={{color:FIN_INK}}>{fmtD(mp)}</span></span>
       </div>
 
       {/* Card 1 — Investment Summary */}
@@ -1923,7 +1937,7 @@ const TBuyerROI = ({state,set}) => {
           ].map(([l,v,s],i)=>(
             <div key={i} style={{textAlign:'center',padding:'10px 8px',background:i===4?'#f8efe8':'#f7f3ee',borderRadius:7,border:`1px solid ${i===4?'#e8cfc3':'#e6dfd6'}`}}>
               <div style={{fontSize:9,color:'#57534e',marginBottom:3,fontWeight:600,textTransform:'uppercase'}}>{l}</div>
-              <div style={{fontFamily:'monospace',fontWeight:700,fontSize:14,color:i===4?'#C4592F':'#1c1917'}}>{fmtD(v)}</div>
+              <div style={{fontFamily:'monospace',fontWeight:700,fontSize:14,color:finMoneyColor(v)}}>{fmtD(v)}</div>
               <div style={{fontSize:9,color:'#44403c',marginTop:2}}>{s}</div>
             </div>
           ))}
@@ -1931,7 +1945,7 @@ const TBuyerROI = ({state,set}) => {
         <div style={{background:'#f7f3ee',borderRadius:6,padding:'10px 14px',border:'1px solid #e4dcd2',display:'flex',alignItems:'center',gap:8}}>
           <span style={{fontSize:18}}></span>
           <span style={{fontSize:12,color:'#1d4ed8'}}>
-            <strong style={{color:'#1d4ed8'}}>{fmtD(totalCash)}</strong> invested controls a <strong style={{color:'#1d4ed8'}}>{fmtD(mp)}</strong> business — <strong style={{color:'#b45309'}}>{leverage.toFixed(1)}:1 leverage</strong> via SBA financing
+            <strong style={{color:finMoneyColor(totalCash)}}>{fmtD(totalCash)}</strong> invested controls a <strong style={{color:finMoneyColor(mp)}}>{fmtD(mp)}</strong> business — <strong style={{color:FIN_INK}}>{leverage.toFixed(1)}:1 leverage</strong> via SBA financing
           </span>
         </div>
       </div>
@@ -1950,41 +1964,41 @@ const TBuyerROI = ({state,set}) => {
             <tbody>
               <tr style={{borderBottom:'1px solid #e6dfd6'}}>
                 <td style={{padding:'6px 0',color:'#57534e'}}>Seller's Discretionary Earnings</td>
-                <td style={{textAlign:'right',fontFamily:'monospace',color:'#C4592F',paddingLeft:8}}>{fmtD(sde)}</td>
-                <td style={{textAlign:'right',fontFamily:'monospace',color:'#C4592F',paddingLeft:8}}>{fmtD(sde/12)}</td>
+                <td style={{textAlign:'right',fontFamily:'monospace',color:finMoneyColor(sde),paddingLeft:8}}>{fmtD(sde)}</td>
+                <td style={{textAlign:'right',fontFamily:'monospace',color:finMoneyColor(sde/12),paddingLeft:8}}>{fmtD(sde/12)}</td>
               </tr>
               <tr style={{borderBottom:'1px solid #e6dfd6'}}>
                 <td style={{padding:'6px 0',color:'#57534e',paddingLeft:8}}>− SBA Loan Payment</td>
-                <td style={{textAlign:'right',fontFamily:'monospace',color:'#dc2626',paddingLeft:8}}>({fmtD(sbaAnnual)})</td>
-                <td style={{textAlign:'right',fontFamily:'monospace',color:'#dc2626',paddingLeft:8}}>({fmtD(sbaMonthly)})</td>
+                <td style={{textAlign:'right',fontFamily:'monospace',color:finMoneyColor(sbaAnnual,{deduction:true}),paddingLeft:8}}>({fmtD(sbaAnnual)})</td>
+                <td style={{textAlign:'right',fontFamily:'monospace',color:finMoneyColor(sbaMonthly,{deduction:true}),paddingLeft:8}}>({fmtD(sbaMonthly)})</td>
               </tr>
               {sfAnnual>0&&<tr style={{borderBottom:'1px solid #e6dfd6'}}>
                 <td style={{padding:'6px 0',color:'#57534e',paddingLeft:8}}>− Seller Financing</td>
-                <td style={{textAlign:'right',fontFamily:'monospace',color:'#dc2626',paddingLeft:8}}>({fmtD(sfAnnual)})</td>
-                <td style={{textAlign:'right',fontFamily:'monospace',color:'#dc2626',paddingLeft:8}}>({fmtD(sfMonthly)})</td>
+                <td style={{textAlign:'right',fontFamily:'monospace',color:finMoneyColor(sfAnnual,{deduction:true}),paddingLeft:8}}>({fmtD(sfAnnual)})</td>
+                <td style={{textAlign:'right',fontFamily:'monospace',color:finMoneyColor(sfMonthly,{deduction:true}),paddingLeft:8}}>({fmtD(sfMonthly)})</td>
               </tr>}
               <tr style={{borderBottom:'1px solid #e6dfd6',background:'#f8efe8'}}>
                 <td style={{padding:'7px 0',color:'#C4592F',fontWeight:700}}>Net Cash Flow</td>
-                <td style={{textAlign:'right',fontFamily:'monospace',color:netCF>=0?'#C4592F':'#dc2626',fontWeight:700,paddingLeft:8}}>{netCF>=0?fmtD(netCF):`(${fmtD(Math.abs(netCF))})`}</td>
-                <td style={{textAlign:'right',fontFamily:'monospace',color:netCF>=0?'#C4592F':'#dc2626',fontWeight:700,paddingLeft:8}}>{netCF>=0?fmtD(netCF/12):`(${fmtD(Math.abs(netCF)/12)})`}</td>
+                <td style={{textAlign:'right',fontFamily:'monospace',color:finMoneyColor(netCF),fontWeight:700,paddingLeft:8}}>{netCF>=0?fmtD(netCF):`(${fmtD(Math.abs(netCF))})`}</td>
+                <td style={{textAlign:'right',fontFamily:'monospace',color:finMoneyColor(netCF/12),fontWeight:700,paddingLeft:8}}>{netCF>=0?fmtD(netCF/12):`(${fmtD(Math.abs(netCF)/12)})`}</td>
               </tr>
               <tr style={{borderBottom:'1px solid #e6dfd6'}}>
                 <td style={{padding:'6px 0',color:'#57534e'}}>+ Equity Built (Loan Paydown)</td>
-                <td style={{textAlign:'right',fontFamily:'monospace',color:'#6d28d9',paddingLeft:8}}>{fmtD(totalEquityY1)}</td>
-                <td style={{textAlign:'right',fontFamily:'monospace',color:'#6d28d9',paddingLeft:8}}>{fmtD(totalEquityY1/12)}</td>
+                <td style={{textAlign:'right',fontFamily:'monospace',color:finMoneyColor(totalEquityY1),paddingLeft:8}}>{fmtD(totalEquityY1)}</td>
+                <td style={{textAlign:'right',fontFamily:'monospace',color:finMoneyColor(totalEquityY1/12),paddingLeft:8}}>{fmtD(totalEquityY1/12)}</td>
               </tr>
               <tr style={{background:'#f7f3ee'}}>
                 <td style={{padding:'7px 0',color:'#1c1917',fontWeight:700}}>Total Economic Return</td>
-                <td style={{textAlign:'right',fontFamily:'monospace',color:'#1c1917',fontWeight:700,paddingLeft:8}}>{fmtD(totalReturnY1)}</td>
-                <td style={{textAlign:'right',fontFamily:'monospace',color:'#1c1917',fontWeight:700,paddingLeft:8}}>{fmtD(totalReturnY1/12)}</td>
+                <td style={{textAlign:'right',fontFamily:'monospace',color:finMoneyColor(totalReturnY1),fontWeight:700,paddingLeft:8}}>{fmtD(totalReturnY1)}</td>
+                <td style={{textAlign:'right',fontFamily:'monospace',color:finMoneyColor(totalReturnY1/12),fontWeight:700,paddingLeft:8}}>{fmtD(totalReturnY1/12)}</td>
               </tr>
             </tbody>
           </table>
           {/* Headline metrics */}
           <div style={{display:'flex',flexDirection:'column',gap:8,justifyContent:'center'}}>
-            {stat('Cash-on-Cash Return',cashOnCash.toFixed(1)+'%',cashOnCash>=15?'#C4592F':cashOnCash>=10?'#b45309':'#dc2626','Net CF ÷ Total Cash Invested')}
-            {stat('Total ROI (incl. equity)',effectiveROI.toFixed(1)+'%','#6d28d9','CF + Loan Paydown ÷ Investment')}
-            {stat('Payback Period',paybackYrs?paybackYrs.toFixed(1)+' yrs':'N/A',paybackYrs&&paybackYrs<7?'#C4592F':'#b45309','Years to recover full investment')}
+            {stat('Cash-on-Cash Return',cashOnCash.toFixed(1)+'%',finPctColor(cashOnCash),'Net CF ÷ Total Cash Invested')}
+            {stat('Total ROI (incl. equity)',effectiveROI.toFixed(1)+'%',finPctColor(effectiveROI),'CF + Loan Paydown ÷ Investment')}
+            {stat('Payback Period',paybackYrs?paybackYrs.toFixed(1)+' yrs':'N/A',FIN_INK,'Years to recover full investment')}
           </div>
         </div>
       </div>
@@ -2009,7 +2023,7 @@ const TBuyerROI = ({state,set}) => {
               <tr style={{borderBottom:'1px solid #e6dfd6'}}>
                 <th style={{textAlign:'left',color:'#44403c',fontWeight:600,paddingBottom:5,paddingRight:8}}>Yr</th>
                 <th style={{textAlign:'right',color:'#1d4ed8',fontWeight:600,paddingBottom:5,paddingLeft:8}}>SDE</th>
-                <th style={{textAlign:'right',color:netCF>=0?'#C4592F':'#dc2626',fontWeight:600,paddingBottom:5,paddingLeft:8}}>Annual CF</th>
+                <th style={{textAlign:'right',color:'#57534e',fontWeight:600,paddingBottom:5,paddingLeft:8}}>Annual CF</th>
                 <th style={{textAlign:'right',color:'#57534e',fontWeight:600,paddingBottom:5,paddingLeft:8}}>Cumulative CF</th>
               </tr>
             </thead>
@@ -2017,9 +2031,9 @@ const TBuyerROI = ({state,set}) => {
               {yearRows.map(({y,yearSDE,yearCF,cumulativeCF:cumCF})=>(
                 <tr key={y} style={{borderBottom:'1px solid #e6dfd6',background:y===exitYrs?'#f7f3ee':'transparent'}}>
                   <td style={{padding:'4px 8px 4px 0',color:y===exitYrs?'#b45309':'#57534e',fontWeight:y===exitYrs?700:400}}>{y}{y===exitYrs&&' ★'}</td>
-                  <td style={{textAlign:'right',fontFamily:'monospace',color:'#1d4ed8',paddingLeft:8}}>{fmtD(yearSDE)}</td>
-                  <td style={{textAlign:'right',fontFamily:'monospace',color:yearCF>=0?'#C4592F':'#dc2626',paddingLeft:8}}>{yearCF>=0?fmtD(yearCF):`(${fmtD(Math.abs(yearCF))})`}</td>
-                  <td style={{textAlign:'right',fontFamily:'monospace',color:'#57534e',paddingLeft:8}}>{fmtD(cumCF)}</td>
+                  <td style={{textAlign:'right',fontFamily:'monospace',color:finMoneyColor(yearSDE),paddingLeft:8}}>{fmtD(yearSDE)}</td>
+                  <td style={{textAlign:'right',fontFamily:'monospace',color:finMoneyColor(yearCF),paddingLeft:8}}>{yearCF>=0?fmtD(yearCF):`(${fmtD(Math.abs(yearCF))})`}</td>
+                  <td style={{textAlign:'right',fontFamily:'monospace',color:finMoneyColor(cumCF),paddingLeft:8}}>{fmtD(cumCF)}</td>
                 </tr>
               ))}
             </tbody>
@@ -2028,10 +2042,10 @@ const TBuyerROI = ({state,set}) => {
         <div style={{background:'#f8efe8',borderRadius:7,padding:'12px 14px',border:'1px solid #e8cfc3'}}>
           <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:8}}>
             {[
-              ['Cumulative Cash Flow',fmtD(cumulativeCF),'#C4592F'],
-              ['+ Net Exit Proceeds',fmtD(netExitProceeds),'#6d28d9'],
-              ['= Total Wealth Created',fmtD(totalWealth),'#b45309'],
-              ['Annualized CAGR',(cagr*100).toFixed(1)+'%',cagr>=0.15?'#C4592F':cagr>=0.10?'#b45309':'#dc2626'],
+              ['Cumulative Cash Flow',fmtD(cumulativeCF),finMoneyColor(cumulativeCF)],
+              ['+ Net Exit Proceeds',fmtD(netExitProceeds),finMoneyColor(netExitProceeds)],
+              ['= Total Wealth Created',fmtD(totalWealth),finMoneyColor(totalWealth)],
+              ['Annualized CAGR',(cagr*100).toFixed(1)+'%',finPctColor(cagr*100)],
             ].map(([l,v,c])=>(
               <div key={l} style={{textAlign:'center'}}>
                 <div style={{fontSize:9,color:'#57534e',marginBottom:3,fontWeight:600,textTransform:'uppercase'}}>{l}</div>
@@ -2055,18 +2069,19 @@ const TBuyerROI = ({state,set}) => {
           </tr></thead>
           <tbody>
             {[
-              ['Business Value at Exit', s=>fmtD(exitSDE*s.mult), ''],
-              ['− Remaining Debt', ()=>`(${fmtD(sbaRem+sfRem)})`, '#dc2626'],
-              ['+ Cumulative Cash Flow', ()=>fmtD(cumulativeCF), '#C4592F'],
-              ['= Total Return', s=>fmtD(scenarioCalc(s.mult).total), '#b45309', true],
-              ['Total ROI on Investment', s=>scenarioCalc(s.mult).roi2.toFixed(0)+'%', '#6d28d9', true],
-              ['Annualized CAGR', s=>(scenarioCalc(s.mult).cagr2*100).toFixed(1)+'%', '#C4592F', true],
-            ].map(([label,valFn,color,bold])=>(
+              ['Business Value at Exit', s=>fmtD(exitSDE*s.mult), s=>finMoneyColor(exitSDE*s.mult)],
+              ['− Remaining Debt', ()=>`(${fmtD(sbaRem+sfRem)})`, ()=>finMoneyColor(sbaRem+sfRem,{deduction:true})],
+              ['+ Cumulative Cash Flow', ()=>fmtD(cumulativeCF), ()=>finMoneyColor(cumulativeCF)],
+              ['= Total Return', s=>fmtD(scenarioCalc(s.mult).total), s=>finMoneyColor(scenarioCalc(s.mult).total), true],
+              ['Total ROI on Investment', s=>scenarioCalc(s.mult).roi2.toFixed(0)+'%', s=>finPctColor(scenarioCalc(s.mult).roi2), true],
+              ['Annualized CAGR', s=>(scenarioCalc(s.mult).cagr2*100).toFixed(1)+'%', s=>finPctColor(scenarioCalc(s.mult).cagr2*100), true],
+            ].map(([label,valFn,colorFn,bold])=>(
               <tr key={label} style={{borderBottom:'1px solid #e6dfd6'}}>
                 <td style={{padding:'6px 0',color:'#57534e',fontSize:11}}>{label}</td>
                 {scenarios.map(s=>{
                   const v=typeof valFn==='function'?valFn(s):valFn;
-                  return <td key={s.label} style={{textAlign:'center',fontFamily:'monospace',paddingLeft:8,color:color||'#1c1917',fontWeight:bold?700:400}}>{v}</td>;
+                  const color=typeof colorFn==='function'?colorFn(s):FIN_INK;
+                  return <td key={s.label} style={{textAlign:'center',fontFamily:'monospace',paddingLeft:8,color,fontWeight:bold?700:400}}>{v}</td>;
                 })}
               </tr>
             ))}
@@ -2148,8 +2163,8 @@ const TSeller = ({state, set}) => {
   const advisorMetrics = dscrMetrics(advisorPrice);
   const max125Metrics = dscrMetrics(max125);
 
-  const dscrColor = d => d>=1.5 ? '#C4592F' : d>=dscrMin ? '#b45309' : '#dc2626';
-  const cashColor = v => v>0 ? '#C4592F' : '#dc2626';
+  const dscrColor = d => finPctColor(d);
+  const cashColor = v => finMoneyColor(v);
   const statusBadge = m => {
     if(!m) return <span style={{color:'#44403c'}}>—</span>;
     if(m.adjDSCR>=1.5) return <span style={{color:'#C4592F',fontWeight:700}}>✅ Strong</span>;
@@ -2213,8 +2228,8 @@ const TSeller = ({state, set}) => {
             </button>
           ))}
         </div>
-        <span style={{fontSize:11,color:'#1d4ed8',fontFamily:'monospace'}}>{basisLabel} — {fmtD(sde)}</span>
-        {advisorPrice>0&&<span style={{fontSize:11,color:'#57534e'}}>· Advisor: <span style={{color:'#1d4ed8'}}>{fmtD(advisorPrice)}</span></span>}
+        <span style={{fontSize:11,color:finMoneyColor(sde),fontFamily:'monospace'}}>{basisLabel} — {fmtD(sde)}</span>
+        {advisorPrice>0&&<span style={{fontSize:11,color:'#57534e'}}>· Advisor: <span style={{color:FIN_INK}}>{fmtD(advisorPrice)}</span></span>}
         <span style={{fontSize:11,color:'#44403c'}}>· {loanRate||10.75}% / {(loanStructure||'7a')==='504'?`7(a)+504`:`${blendedAmortS}yr`} / {dpPct||10}% down</span>
       </div>
 
@@ -2261,22 +2276,22 @@ const TSeller = ({state, set}) => {
               </thead>
               <tbody>
                 {tRow('Asking Price', prices.map(p=>p>0?p:null), ()=>'#1c1917', true)}
-                {tRow(`Down Payment (${dpPct||10}%)`, prices.map(p=>p>0?p*dp:null), ()=>'#57534e')}
-                {tRow('SBA Loan', prices.map(p=>p>0?p*(1-dp):null), ()=>'#57534e')}
-                {tRow('Monthly Payment', mets.map(m=>m?m.monthlyPmt:null), ()=>'#b45309')}
+                {tRow(`Down Payment (${dpPct||10}%)`, prices.map(p=>p>0?p*dp:null), v=>finMoneyColor(v))}
+                {tRow('SBA Loan', prices.map(p=>p>0?p*(1-dp):null), v=>finMoneyColor(v))}
+                {tRow('Monthly Payment', mets.map(m=>m?m.monthlyPmt:null), v=>finMoneyColor(v,{deduction:true}))}
                 <tr style={{borderBottom:'2px solid #e6dfd6'}}>
                   <td style={{padding:'5px 0',color:'#57534e',fontSize:11}}>Annual Debt Service</td>
                   {mets.map((m,i)=> m
-                    ? <td key={i} style={{textAlign:'right',fontFamily:'monospace',fontSize:11,color:'#dc2626',padding:'5px 12px'}}>{fmtD(m.annualDS)}</td>
+                    ? <td key={i} style={{textAlign:'right',fontFamily:'monospace',fontSize:11,color:finMoneyColor(m.annualDS,{deduction:true}),padding:'5px 12px'}}>{fmtD(m.annualDS)}</td>
                     : <td key={i} style={{textAlign:'right',color:'#44403c',padding:'5px 12px'}}>—</td>
                   )}
                 </tr>
-                {tRow('SDE Available', prices.map(()=>sde), ()=>'#C4592F', true)}
-                {tRow('− Buyer Salary', prices.map(()=>buyerSalary>0?buyerSalary:0), ()=>'#57534e')}
+                {tRow('SDE Available', prices.map(()=>sde), ()=>finMoneyColor(sde), true)}
+                {tRow('− Buyer Salary', prices.map(()=>buyerSalary>0?buyerSalary:0), v=>finMoneyColor(v,{deduction:true}))}
                 <tr style={{borderBottom:'2px solid #e6dfd6', background:'#f8efe8'}}>
                   <td style={{padding:'5px 0',color:'#57534e',fontSize:11,fontWeight:700}}>= Adjusted SDE</td>
                   {prices.map((_,i)=>(
-                    <td key={i} style={{textAlign:'right',fontFamily:'monospace',fontSize:11,fontWeight:700,color:adjSDE>=0?'#C4592F':'#dc2626',padding:'5px 12px'}}>{fmtD(adjSDE)}</td>
+                    <td key={i} style={{textAlign:'right',fontFamily:'monospace',fontSize:11,fontWeight:700,color:finMoneyColor(adjSDE),padding:'5px 12px'}}>{fmtD(adjSDE)}</td>
                   ))}
                 </tr>
                 {tRow('Raw DSCR', mets.map(m=>m?m.rawDSCR:null), (v)=>dscrColor(v), false, true)}
@@ -2287,7 +2302,7 @@ const TSeller = ({state, set}) => {
                     : <td key={i} style={{textAlign:'right',color:'#44403c',padding:'5px 12px'}}>—</td>
                   )}
                 </tr>
-                {tRow(`− Contingency Reserve (${contingencyPct}%)`, prices.map(()=>contAmt), ()=>'#57534e')}
+                {tRow(`− Contingency Reserve (${contingencyPct}%)`, prices.map(()=>contAmt), v=>finMoneyColor(v,{deduction:true}))}
                 <tr style={{borderBottom:'1px solid #e6dfd6', background:'#f8efe8'}}>
                   <td style={{padding:'5px 0',color:'#57534e',fontSize:11,fontWeight:700}}>= Cash Left Over</td>
                   {mets.map((m,i)=> m
@@ -2318,7 +2333,7 @@ const TSeller = ({state, set}) => {
                 <div style={{fontSize:9,color:'#57534e',fontWeight:700,textTransform:'uppercase',letterSpacing:'0.06em',marginBottom:4}}>
                   {t.label} {t.sub} — No Salary
                 </div>
-                <div style={{fontFamily:'monospace',fontWeight:800,fontSize:18,color:sde>0?'#C4592F':'#44403c'}}>
+                <div style={{fontFamily:'monospace',fontWeight:800,fontSize:18,color:sde>0?finMoneyColor(maxSupportable(t.value,0)):'#44403c'}}>
                   {sde>0 ? fmtD(maxSupportable(t.value,0)) : '—'}
                 </div>
                 <div style={{fontSize:10,color:'#44403c',marginTop:3}}>without buyer salary</div>
@@ -2327,7 +2342,7 @@ const TSeller = ({state, set}) => {
                 <div style={{fontSize:9,color:'#57534e',fontWeight:700,textTransform:'uppercase',letterSpacing:'0.06em',marginBottom:4}}>
                   {t.label} {t.sub} — With Salary
                 </div>
-                <div style={{fontFamily:'monospace',fontWeight:800,fontSize:18,color:sde>0&&buyerSalary>0?'#1d4ed8':'#44403c'}}>
+                <div style={{fontFamily:'monospace',fontWeight:800,fontSize:18,color:sde>0&&buyerSalary>0?finMoneyColor(maxSupportable(t.value,buyerSalary)):'#44403c'}}>
                   {sde>0 ? fmtD(maxSupportable(t.value,buyerSalary)) : '—'}
                 </div>
                 <div style={{fontSize:10,color:'#44403c',marginTop:3}}>
@@ -2393,17 +2408,17 @@ const T7 = ({state,set}) => {
 
   // Waterfall rows for right panel
   const wf=[
-    {l:'Gross Sale Price',v:gross,c:'#C4592F',sign:'+'},
-    ...(cashAdj>0?[{l:'Cash (Balance Sheet)',v:cashAdj,c:'#C4592F',sign:'+'}]:[]),
-    ...(mort>0?[{l:'Less: Mortgage / Debt Payoff',v:mort,c:'#dc2626',sign:'-'}]:[]),
-    ...(apDeduct>0?[{l:'Less: Accounts Payable',v:apDeduct,c:'#dc2626',sign:'-'}]:[]),
-    ...(ltdDeduct>0?[{l:'Less: Long-Term Debt',v:ltdDeduct,c:'#dc2626',sign:'-'}]:[]),
-    ...(commAmt>0?[{l:`Less: Commission (${(commPct*100).toFixed(0)}%)`,v:commAmt,c:'#dc2626',sign:'-'}]:[]),
-    ...(legal>0?[{l:'Less: Legal / Attorney Fees',v:legal,c:'#dc2626',sign:'-'}]:[]),
-    ...(computed.sellerClosingEntered?[{l:'Less: Seller Closing Costs',v:computed.sellerClosing,c:'#dc2626',sign:'-'}]:[]),
-    ...customDeds.filter(d=>pn(d.amount)>0).map(d=>({l:`Less: ${d.label||'Custom'}`,v:pn(d.amount),c:'#dc2626',sign:'-'})),
-    {l:'Pre-Tax Proceeds',v:preTax,c:preTax>=0?'#b45309':'#dc2626',sign:'+',bold:true},
-    ...(taxAmt>0?[{l:`Less: Tax on Gain (${(taxRate*100).toFixed(0)}%)`,v:taxAmt,c:'#dc2626',sign:'-'}]:[]),
+    {l:'Gross Sale Price',v:gross,c:finMoneyColor(gross),sign:'+'},
+    ...(cashAdj>0?[{l:'Cash (Balance Sheet)',v:cashAdj,c:finMoneyColor(cashAdj),sign:'+'}]:[]),
+    ...(mort>0?[{l:'Less: Mortgage / Debt Payoff',v:mort,c:finMoneyColor(mort,{deduction:true}),sign:'-'}]:[]),
+    ...(apDeduct>0?[{l:'Less: Accounts Payable',v:apDeduct,c:finMoneyColor(apDeduct,{deduction:true}),sign:'-'}]:[]),
+    ...(ltdDeduct>0?[{l:'Less: Long-Term Debt',v:ltdDeduct,c:finMoneyColor(ltdDeduct,{deduction:true}),sign:'-'}]:[]),
+    ...(commAmt>0?[{l:`Less: Commission (${(commPct*100).toFixed(0)}%)`,v:commAmt,c:finMoneyColor(commAmt,{deduction:true}),sign:'-'}]:[]),
+    ...(legal>0?[{l:'Less: Legal / Attorney Fees',v:legal,c:finMoneyColor(legal,{deduction:true}),sign:'-'}]:[]),
+    ...(computed.sellerClosingEntered?[{l:'Less: Seller Closing Costs',v:computed.sellerClosing,c:finMoneyColor(computed.sellerClosing,{deduction:true}),sign:'-'}]:[]),
+    ...customDeds.filter(d=>pn(d.amount)>0).map(d=>({l:`Less: ${d.label||'Custom'}`,v:pn(d.amount),c:finMoneyColor(pn(d.amount),{deduction:true}),sign:'-'})),
+    {l:'Pre-Tax Proceeds',v:preTax,c:finMoneyColor(preTax),sign:'+',bold:true},
+    ...(taxAmt>0?[{l:`Less: Tax on Gain (${(taxRate*100).toFixed(0)}%)`,v:taxAmt,c:finMoneyColor(taxAmt,{deduction:true}),sign:'-'}]:[]),
   ];
 
   const Sec=({label,color='#C4592F',children})=>(
@@ -2425,7 +2440,7 @@ const T7 = ({state,set}) => {
           {/* Gross Sale Price */}
           <Sec label="Gross Sale Price" color="#C4592F">
             {grossIsAuto
-              ?<><div className="calc-field font-bold text-green-400">{fmtD(gross)}</div>
+              ?<><div className="calc-field font-bold" style={{color:finMoneyColor(gross)}}>{fmtD(gross)}</div>
                  <div className="text-xs text-gray-500 mt-1">{grossLabel}</div></>
               :<><NI value={np.gross} onChange={v=>setNP('gross',v)} placeholder="0"/>
                  <div className="text-xs text-gray-500 mt-1">Set market price in Sources &amp; Uses to auto-fill</div></>
@@ -2464,7 +2479,7 @@ const T7 = ({state,set}) => {
                 </div>
                 <div>
                   <span className="lbl">Commission Amount (auto)</span>
-                  <CF v={commAmt}/>
+                  <CF v={commAmt} deduction/>
                 </div>
               </div>
               <div>
@@ -2524,7 +2539,7 @@ const T7 = ({state,set}) => {
               </div>
               <div>
                 <span className="lbl">Tax Amount (auto)</span>
-                <CF v={taxAmt}/>
+                  <CF v={taxAmt} deduction/>
               </div>
             </div>
           </Sec>
@@ -2547,7 +2562,7 @@ const T7 = ({state,set}) => {
             <div className="border-t-2 mt-3 pt-3" style={{borderColor:'#e8cfc3'}}>
               <div className="flex justify-between items-center">
                 <span className="text-sm font-bold text-white">Net Proceeds to Seller</span>
-                <span className={`mono text-2xl font-bold ${net>=0?'text-green-400':'text-red-400'}`}>{fmtD(net)}</span>
+                <span className="mono text-2xl font-bold" style={{color:finMoneyColor(net)}}>{fmtD(net)}</span>
               </div>
               {gross>0&&<div className="text-xs text-gray-500 mt-1 text-right">{((net/gross)*100).toFixed(1)}% of gross sale price</div>}
             </div>
@@ -2576,12 +2591,12 @@ const T8 = ({state,set}) => {
       <p className="text-xs text-gray-500 mb-4">Scenario modeler: reinvest proceeds into a quantum-leap acquisition</p>
       <div className="grid grid-cols-2 gap-4">
         <div className="card p-4 space-y-4">
-          <div><span className="lbl">Net Proceeds</span><div className="calc-field text-green-400 font-bold">{money(model.net)}</div>{!model.available&&<div className="text-xs text-gray-500 mt-1">{model.reason}</div>}</div>
+          <div><span className="lbl">Net Proceeds</span><div className="calc-field font-bold" style={{color:finMoneyColor(model.net)}}>{money(model.net)}</div>{!model.available&&<div className="text-xs text-gray-500 mt-1">{model.reason}</div>}</div>
           <div>
             <span className="lbl">% of Proceeds as Down Payment</span>
             <div className="flex items-center gap-3 mt-1">
               <input type="range" min="5" max="100" step="5" value={pct} onChange={e=>setNLB('pct',e.target.value)}/>
-              <span className="mono text-blue-300 w-12 text-right flex-shrink-0">{pct}%</span>
+              <span className="mono w-12 text-right flex-shrink-0" style={{color:FIN_INK}}>{pct}%</span>
             </div>
           </div>
           <div><span className="lbl">Down Payment Amount (auto)</span><CF v={dp}/></div>
@@ -2597,25 +2612,25 @@ const T8 = ({state,set}) => {
           <div className="grid grid-cols-2 gap-3 mb-4">
             <div className="bg-gray-900 rounded p-3 text-center">
               <div className="text-xs text-gray-400 mb-2">Current Business SDE</div>
-              <div className={`mono text-xl font-bold ${curSDE>=0?'text-green-400':'text-red-400'}`}>{fmtD(curSDE)}</div>
+              <div className="mono text-xl font-bold" style={{color:finMoneyColor(curSDE)}}>{fmtD(curSDE)}</div>
               <div className="text-xs text-gray-500 mt-1">Most recent year</div>
             </div>
             <div className="rounded p-3 text-center border border-blue-700/50" style={{background:'rgba(196,89,47,0.15)'}}>
               <div className="text-xs text-blue-300 mb-2">Next Business SDE</div>
-              <div className="mono text-xl font-bold text-blue-400">{money(nextSDE)}</div>
+              <div className="mono text-xl font-bold" style={{color:finMoneyColor(nextSDE)}}>{money(nextSDE)}</div>
               <div className="text-xs text-gray-500 mt-1">Estimated</div>
             </div>
           </div>
           <div className="bg-gray-900 rounded p-3 mb-4">
             <span className="lbl">Annual Cash Flow Increase</span>
-            <div className={`mono text-xl font-bold ${delta>=0?'text-green-400':'text-red-400'}`}>{money(delta)}</div>
+            <div className="mono text-xl font-bold" style={{color:finMoneyColor(delta)}}>{money(delta)}</div>
             {model.available&&delta>0&&curSDE>0&&<div className="text-xs text-gray-400 mt-1">+{((delta/curSDE)*100).toFixed(0)}% vs current</div>}
           </div>
           <div className="text-xs space-y-1 text-gray-400">
-            <div className="flex justify-between"><span>Net Proceeds</span><span className="mono text-green-400">{money(model.net)}</span></div>
-            <div className="flex justify-between"><span>Down Payment ({pct}%)</span><span className="mono text-yellow-400">{money(dp)}</span></div>
-            <div className="flex justify-between"><span>Target Acquisition</span><span className="mono text-blue-400">{money(target)}</span></div>
-            <div className="flex justify-between"><span>Remaining Proceeds</span><span className="mono text-gray-300">{money(model.available?model.remaining:undefined)}</span></div>
+            <div className="flex justify-between"><span>Net Proceeds</span><span className="mono" style={{color:finMoneyColor(model.net)}}>{money(model.net)}</span></div>
+            <div className="flex justify-between"><span>Down Payment ({pct}%)</span><span className="mono" style={{color:finMoneyColor(dp)}}>{money(dp)}</span></div>
+            <div className="flex justify-between"><span>Target Acquisition</span><span className="mono" style={{color:finMoneyColor(target)}}>{money(target)}</span></div>
+            <div className="flex justify-between"><span>Remaining Proceeds</span><span className="mono" style={{color:finMoneyColor(model.available?model.remaining:0)}}>{money(model.available?model.remaining:undefined)}</span></div>
           </div>
         </div>
       </div>
@@ -2759,8 +2774,8 @@ const TNarrative = ({state,narrative,setNarrative,narrativeStatus,setNarrativeSt
         <div style={{fontSize:10,color:'#44403c',textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:6}}>{label}</div>
         <div style={{fontFamily:'monospace',fontSize:18,fontWeight:800,color,marginBottom:4}}>{value}</div>
         <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-          {pctOfRev!=null&&<span style={{fontSize:10,color:'#57534e'}}>{pctOfRev.toFixed(1)}% of rev</span>}
-          {yoyPct!=null&&<span style={{fontSize:10,color:up?'#C4592F':'#dc2626',fontWeight:600}}>{up?'▲':'▼'}{Math.abs(yoyPct).toFixed(1)}% YoY</span>}
+          {pctOfRev!=null&&<span style={{fontSize:10,color:finPctColor(pctOfRev)}}>{pctOfRev.toFixed(1)}% of rev</span>}
+          {yoyPct!=null&&<span style={{fontSize:10,color:finPctColor(yoyPct),fontWeight:600}}>{up?'▲':'▼'}{Math.abs(yoyPct).toFixed(1)}% YoY</span>}
         </div>
       </div>
     );
@@ -2776,10 +2791,10 @@ const TNarrative = ({state,narrative,setNarrative,narrativeStatus,setNarrativeSt
         <>
           {/* KPI Cards */}
           <div style={{display:'flex',gap:12,marginBottom:16}}>
-            <KpiCard label="Revenue" value={fmtD(c0.rev)} yoyPct={yoy(c0.rev,c1?.rev)} color="#1c1917"/>
-            <KpiCard label="Gross Profit" value={fmtD(c0.gp)} pctOfRev={c0.rev>0?c0.gp/c0.rev*100:null} yoyPct={yoy(c0.gp,c1?.gp)} color="#1d4ed8"/>
-            <KpiCard label="EBITDA" value={fmtD(c0.ebitda)} pctOfRev={c0.rev>0?c0.ebitda/c0.rev*100:null} yoyPct={yoy(c0.ebitda,c1?.ebitda)} color="#6d28d9"/>
-            <KpiCard label="SDE" value={fmtD(c0.sde)} pctOfRev={c0.rev>0?c0.sde/c0.rev*100:null} yoyPct={yoy(c0.sde,c1?.sde)} color="#C4592F"/>
+            <KpiCard label="Revenue" value={fmtD(c0.rev)} yoyPct={yoy(c0.rev,c1?.rev)} color={FIN_INK}/>
+            <KpiCard label="Gross Profit" value={fmtD(c0.gp)} pctOfRev={c0.rev>0?c0.gp/c0.rev*100:null} yoyPct={yoy(c0.gp,c1?.gp)} color={finMoneyColor(c0.gp)}/>
+            <KpiCard label="EBITDA" value={fmtD(c0.ebitda)} pctOfRev={c0.rev>0?c0.ebitda/c0.rev*100:null} yoyPct={yoy(c0.ebitda,c1?.ebitda)} color={finMoneyColor(c0.ebitda)}/>
+            <KpiCard label="SDE" value={fmtD(c0.sde)} pctOfRev={c0.rev>0?c0.sde/c0.rev*100:null} yoyPct={yoy(c0.sde,c1?.sde)} color={finMoneyColor(c0.sde)}/>
           </div>
 
           {/* Trend Charts */}
@@ -3375,12 +3390,12 @@ const TAcqCalc = ({state}) => {
   );
 
   const MetricTile = ({label,sub,value,isCFAD}) => (
-    <div className="card p-4" style={isCFAD ? {borderColor: cfPositive?'#C4592F':'#dc2626'} : {}}>
+    <div className="card p-4" style={isCFAD ? {borderColor: cfPositive?'#C4592F':'#b91c1c'} : {}}>
       <div className="lbl" style={{marginBottom:3}}>{label}</div>
       {sub&&<div style={{fontSize:11,color:'#57534e',marginBottom:6}}>{sub}</div>}
       <div className="calc-field mono" style={{
         fontSize:18,fontWeight:700,textAlign:'right',
-        color: isCFAD ? (cfPositive?'#C4592F':'#dc2626') : '#C4592F',
+        color: isCFAD ? finMoneyColor(value) : (label.startsWith('Annual Debt') ? finMoneyColor(value,{deduction:true}) : finMoneyColor(value)),
         background: isCFAD && !cfPositive ? '#fef2f2' : undefined,
         borderColor: isCFAD && !cfPositive ? '#5e1a1a' : undefined,
       }}>{fmtD(value)}</div>
@@ -3486,12 +3501,12 @@ const TAcqCalc = ({state}) => {
       <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12,marginBottom:12}}>
         <div className="card p-5">
           <div className="lbl" style={{marginBottom:6}}>Business Purchase Price</div>
-          <div className="calc-field mono" style={{fontSize:24,fontWeight:800,textAlign:'right',marginBottom:6}}>{fmtD(price)}</div>
+          <div className="calc-field mono" style={{fontSize:24,fontWeight:800,textAlign:'right',marginBottom:6,color:finMoneyColor(price)}}>{fmtD(price)}</div>
           <div style={{fontSize:12,color:'#57534e'}}>Based on {c.dpPct}% buyer equity injection</div>
         </div>
         <div className="card p-5" style={{borderColor:'#C4592F'}}>
           <div className="lbl" style={{marginBottom:6}}>Annual Cash Flow (SDE)</div>
-          <div className="calc-field mono" style={{fontSize:24,fontWeight:800,textAlign:'right',marginBottom:6,color:'#C4592F'}}>{fmtD(sde)}</div>
+          <div className="calc-field mono" style={{fontSize:24,fontWeight:800,textAlign:'right',marginBottom:6,color:finMoneyColor(sde)}}>{fmtD(sde)}</div>
           <div style={{fontSize:12,color:'#57534e'}}>Valued at {(c.multiple||3).toFixed(1)}× cash flow</div>
         </div>
       </div>
@@ -3541,10 +3556,10 @@ const TAcqCalc = ({state}) => {
                 <tr key={row.y} style={{background: i%2===0?'rgba(255,255,255,0.92)':'#ffffff'}}>
                   <td style={{padding:'9px 14px',color:'#1c1917',fontWeight:600,textAlign:'right'}}>{row.y}</td>
                   <td style={{padding:'9px 14px',color:'#1c1917',fontFamily:'monospace',textAlign:'right'}}>{fmtD(row.balStart)}</td>
-                  <td style={{padding:'9px 14px',color:'#57534e',fontFamily:'monospace',textAlign:'right'}}>{fmtD(row.intPaid)}</td>
-                  <td style={{padding:'9px 14px',color:'#C4592F',fontFamily:'monospace',textAlign:'right'}}>{fmtD(row.principal)}</td>
+                  <td style={{padding:'9px 14px',color:finMoneyColor(row.intPaid,{deduction:true}),fontFamily:'monospace',textAlign:'right'}}>{fmtD(row.intPaid)}</td>
+                  <td style={{padding:'9px 14px',color:finMoneyColor(row.principal),fontFamily:'monospace',textAlign:'right'}}>{fmtD(row.principal)}</td>
                   <td style={{padding:'9px 14px',color:'#1c1917',fontFamily:'monospace',textAlign:'right'}}>{fmtD(row.balEnd)}</td>
-                  <td style={{padding:'9px 14px',color:'#C4592F',fontFamily:'monospace',fontWeight:700,textAlign:'right'}}>{fmtD(row.equity)}</td>
+                  <td style={{padding:'9px 14px',color:finMoneyColor(row.equity),fontFamily:'monospace',fontWeight:700,textAlign:'right'}}>{fmtD(row.equity)}</td>
                 </tr>
               ))}
               <tr style={{background:'#f7f3ee',borderTop:'1px solid #e6dfd6'}}>

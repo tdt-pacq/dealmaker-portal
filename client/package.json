@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/pages/analyzer/sdeBasis.test.js src/pages/analyzer/dealReportParity.test.js src/pages/analyzer/rentNormalization.test.js src/pages/analyzer/projections.test.js src/pages/analyzer/analyzerAccess.test.js src/pages/analyzer/portalFirebaseAuth.test.js src/pages/analyzer/industryImport.test.js src/pages/analyzer/scheduleCImport.test.js src/components/interviewDraft.test.js src/pages/admin/usersAdmin.test.js && vitest run src/pages/analyzer/dealSync.test.js src/pages/admin/UsersPage.test.jsx"
+    "test": "node --test src/finColors.test.js src/pages/analyzer/sdeBasis.test.js src/pages/analyzer/dealReportParity.test.js src/pages/analyzer/rentNormalization.test.js src/pages/analyzer/projections.test.js src/pages/analyzer/analyzerAccess.test.js src/pages/analyzer/portalFirebaseAuth.test.js src/pages/analyzer/industryImport.test.js src/pages/analyzer/scheduleCImport.test.js src/components/interviewDraft.test.js src/pages/admin/usersAdmin.test.js && vitest run src/pages/analyzer/dealSync.test.js src/pages/admin/UsersPage.test.jsx"
   },
   "dependencies": {
     "axios": "^1.6.7",

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { collateralFromState, fmtMoney, fmtPct } from '@shared/dealReport.mjs';
+import { finMoneyColor } from '../../finColors.js';
 import { COLLATERAL_DEFAULTS } from '@shared/collateral.mjs';
 
 const DEFAULTS = COLLATERAL_DEFAULTS;
@@ -82,20 +83,20 @@ export function CollateralReportBlock({ collateral }) {
                   {fmtPct(line.rate * 100, 0)}
                   {line.included ? '' : ' · not included'}
                 </span>
-                <span>{line.included ? fmtMoney(line.lendable) : '$0'}</span>
+                <span style={{ color: finMoneyColor(line.included ? line.lendable : 0) }}>{line.included ? fmtMoney(line.lendable) : '$0'}</span>
               </div>
             ))}
             <div className="deal-report-kv">
               <span>Lendable collateral</span>
-              <span>{fmtMoney(collateral.lendableCollateral)}</span>
+              <span style={{ color: finMoneyColor(collateral.lendableCollateral) }}>{fmtMoney(collateral.lendableCollateral)}</span>
             </div>
             <div className="deal-report-kv">
               <span>Senior loan</span>
-              <span>{fmtMoney(collateral.seniorLoan)}</span>
+              <span style={{ color: finMoneyColor(collateral.seniorLoan) }}>{fmtMoney(collateral.seniorLoan)}</span>
             </div>
             <div className="deal-report-kv">
               <span>Airball</span>
-              <span>{fmtMoney(collateral.airball)}</span>
+              <span style={{ color: collateral.airball > 0 ? '#b91c1c' : finMoneyColor(collateral.airball) }}>{fmtMoney(collateral.airball)}</span>
             </div>
             <div className="deal-report-kv">
               <span>Coverage</span>
@@ -108,19 +109,19 @@ export function CollateralReportBlock({ collateral }) {
               <p>These amounts are not applied to the deal.</p>
               <div className="deal-report-kv">
                 <span>Seller note on full standby</span>
-                <span>{fmtMoney(collateral.ways.sellerNoteOnStandby)}</span>
+                <span style={{ color: finMoneyColor(collateral.ways.sellerNoteOnStandby) }}>{fmtMoney(collateral.ways.sellerNoteOnStandby)}</span>
               </div>
               <div className="deal-report-kv">
                 <span>More buyer equity</span>
-                <span>{fmtMoney(collateral.ways.buyerEquity)}</span>
+                <span style={{ color: finMoneyColor(collateral.ways.buyerEquity) }}>{fmtMoney(collateral.ways.buyerEquity)}</span>
               </div>
               <div className="deal-report-kv">
                 <span>Additional real estate</span>
-                <span>{collateral.ways.realEstate == null ? '—' : fmtMoney(collateral.ways.realEstate)}</span>
+                <span style={{ color: collateral.ways.realEstate == null ? '#1c1917' : finMoneyColor(collateral.ways.realEstate) }}>{collateral.ways.realEstate == null ? '—' : fmtMoney(collateral.ways.realEstate)}</span>
               </div>
               <div className="deal-report-kv">
                 <span>Price reduction</span>
-                <span>{collateral.ways.priceReduction == null ? '—' : fmtMoney(collateral.ways.priceReduction)}</span>
+                <span style={{ color: collateral.ways.priceReduction == null ? '#1c1917' : finMoneyColor(collateral.ways.priceReduction) }}>{collateral.ways.priceReduction == null ? '—' : fmtMoney(collateral.ways.priceReduction)}</span>
               </div>
             </>
           )}
@@ -176,22 +177,22 @@ export default function CollateralGapCard({ state, set }) {
                 </span>
                 <span>{fmtMoney(line.gross)}</span>
                 <span>{fmtPct(line.rate * 100, 0)}</span>
-                <span>{fmtMoney(line.lendable)}</span>
+                <span style={{ color: finMoneyColor(line.lendable) }}>{fmtMoney(line.lendable)}</span>
               </div>
             ))}
           </div>
           <div className="az-collateral-figures">
             <div className="az-collateral-figure">
               <span className="lbl">Lendable collateral</span>
-              <strong>{fmtMoney(result.lendableCollateral)}</strong>
+              <strong style={{ color: finMoneyColor(result.lendableCollateral) }}>{fmtMoney(result.lendableCollateral)}</strong>
             </div>
             <div className="az-collateral-figure">
               <span className="lbl">Senior loan</span>
-              <strong>{fmtMoney(result.seniorLoan)}</strong>
+              <strong style={{ color: finMoneyColor(result.seniorLoan) }}>{fmtMoney(result.seniorLoan)}</strong>
             </div>
             <div className={`az-collateral-figure ${result.flag === 'red' ? 'is-red' : result.flag === 'amber' ? 'is-amber' : ''}`}>
               <span className="lbl">Airball</span>
-              <strong>{fmtMoney(result.airball)}</strong>
+              <strong style={{ color: result.airball > 0 ? '#b91c1c' : finMoneyColor(result.airball) }}>{fmtMoney(result.airball)}</strong>
             </div>
             <div className="az-collateral-figure">
               <span className="lbl">Coverage</span>
@@ -208,19 +209,19 @@ export default function CollateralGapCard({ state, set }) {
               <div className="az-collateral-ways">
                 <div className="az-collateral-figure">
                   <span className="lbl">Seller note on full standby</span>
-                  <strong>{fmtMoney(result.ways.sellerNoteOnStandby)}</strong>
+                  <strong style={{ color: finMoneyColor(result.ways.sellerNoteOnStandby) }}>{fmtMoney(result.ways.sellerNoteOnStandby)}</strong>
                 </div>
                 <div className="az-collateral-figure">
                   <span className="lbl">More buyer equity</span>
-                  <strong>{fmtMoney(result.ways.buyerEquity)}</strong>
+                  <strong style={{ color: finMoneyColor(result.ways.buyerEquity) }}>{fmtMoney(result.ways.buyerEquity)}</strong>
                 </div>
                 <div className="az-collateral-figure">
                   <span className="lbl">Additional real estate</span>
-                  <strong>{result.ways.realEstate == null ? '—' : fmtMoney(result.ways.realEstate)}</strong>
+                  <strong style={{ color: result.ways.realEstate == null ? '#1c1917' : finMoneyColor(result.ways.realEstate) }}>{result.ways.realEstate == null ? '—' : fmtMoney(result.ways.realEstate)}</strong>
                 </div>
                 <div className="az-collateral-figure">
                   <span className="lbl">Price reduction</span>
-                  <strong>{result.ways.priceReduction == null ? '—' : fmtMoney(result.ways.priceReduction)}</strong>
+                  <strong style={{ color: result.ways.priceReduction == null ? '#1c1917' : finMoneyColor(result.ways.priceReduction) }}>{result.ways.priceReduction == null ? '—' : fmtMoney(result.ways.priceReduction)}</strong>
                 </div>
               </div>
             </div>

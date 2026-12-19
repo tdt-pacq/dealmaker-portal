@@ -25,6 +25,24 @@ const LINE = '#e6dfd6';
 const COPPER = '#C4592F';
 const WASH = '#f8efe8';
 const RED = '#b91c1c';
+const GREEN = '#166534';
+
+function pdfFinColor(value, { calculated = true } = {}) {
+  const s = String(value ?? '').trim();
+  if (!s || s === '—') return INK;
+  const negative = s.startsWith('-') || s.startsWith('(') || s.startsWith('−') || s.includes('-$');
+  const isMoney = s.includes('$') || /^\(.*\)$/.test(s);
+  if (negative) return RED;
+  if (!isMoney || !calculated) return INK;
+  const n = parseFloat(s.replace(/[^0-9.]/g, ''));
+  if (!Number.isFinite(n) || n === 0) return INK;
+  return GREEN;
+}
+
+function isCalculatedSpreadLabel(label, bold, isSde) {
+  if (bold || isSde) return true;
+  return label === 'Add-Backs' || label === 'Rent adjustment';
+}
 const BLUE = '#1d4ed8';
 const PURPLE = '#6d28d9';
 
@@ -210,7 +228,7 @@ function summary(page, report) {
     page.doc.roundedRect(x, y, w, h, 4).fill(WASH);
     page.doc.restore();
     text(page, fig.label.toUpperCase(), x + 6, y + 5, w - 12, { size: 7, font: 'Helvetica-Bold', color: MUTED });
-    text(page, fig.value, x + 6, y + 16, w - 12, { size: 11, font: 'Helvetica-Bold', color: INK });
+    text(page, fig.value, x + 6, y + 16, w - 12, { size: 11, font: 'Helvetica-Bold', color: pdfFinColor(fig.value, { calculated: fig.label !== 'Revenue' }) });
     if (fig.note) {
       const valueH = heightOf(page, fig.value, w - 12, { size: 11, font: 'Helvetica-Bold' });
       text(page, fig.note, x + 6, y + 16 + valueH + 2, w - 12, { size: 7, color: MUTED });
@@ -327,11 +345,7 @@ function table(page, columns, rows, caption, keepTogether = false) {
       page.doc.restore();
     }
     let x = ML;
-    const colorFor = (i, value) => {
-      if (row.isSde && i > 0 && columns[i].align === 'right' && !String(columns[i].label).includes('%')) return COPPER;
-      if (String(value).startsWith('-') || String(value).startsWith('(')) return RED;
-      return row.bold ? INK : '#292524';
-    };
+    const colorFor = (i, value) => pdfFinColor(value, { calculated: isCalculatedSpreadLabel(row.label, row.bold, row.isSde) || !['Revenue', 'COGS / Cost of Sales', 'Operating Expenses', '+ Interest', '+ Taxes', '+ Depreciation', '+ Amortization', "Owner's Compensation"].includes(row.label) });
     text(page, row.label, x + 3, page.y + 3, columns[0].width - 6, { size, font, color: row.isSde ? COPPER : INK, height: Math.max(10, h - 4) });
     x += columns[0].width;
     (row.cells || []).forEach((cell, i) => {
@@ -403,7 +417,7 @@ function valuation(page, report, section) {
     if (card.selected) page.doc.roundedRect(x, page.y, w, h, 4).fill(WASH);
     page.doc.restore();
     text(page, `${card.multiple.toFixed(1)}× SDE`, x + 4, page.y + 6, w - 8, { size: 8, font: 'Helvetica-Bold', color: card.selected ? COPPER : MUTED, align: 'center' });
-    text(page, fmtMoney(card.price), x + 4, page.y + 20, w - 8, { size: 12, font: 'Helvetica-Bold', color: card.selected ? COPPER : INK, align: 'center' });
+    text(page, fmtMoney(card.price), x + 4, page.y + 20, w - 8, { size: 12, font: 'Helvetica-Bold', color: pdfFinColor(fmtMoney(card.price)), align: 'center' });
     if (card.selected) text(page, 'SELECTED', x + 4, page.y + 36, w - 8, { size: 7, font: 'Helvetica-Bold', color: COPPER, align: 'center' });
   });
   page.y += h + 8;
@@ -571,7 +585,7 @@ function sources(page, report, section) {
     items.forEach((item, i) => {
       const last = i === items.length - 1;
       text(page, item[0], x, y, colW * 0.62, { size: 8, font: last ? 'Helvetica-Bold' : 'Helvetica', color: MUTED });
-      text(page, item[1], x + colW * 0.62, y, colW * 0.38 - 4, { size: 8, font: last ? 'Helvetica-Bold' : 'Helvetica', align: 'right', color: INK });
+      text(page, item[1], x + colW * 0.62, y, colW * 0.38 - 4, { size: 8, font: last ? 'Helvetica-Bold' : 'Helvetica', align: 'right', color: pdfFinColor(item[1]) });
       y += rowH;
     });
     return y;
@@ -644,7 +658,7 @@ function narrative(page, report, section) {
       page.doc.roundedRect(x, page.y, w, 44, 3).strokeColor(LINE).lineWidth(0.5).stroke();
       page.doc.restore();
       text(page, kpi.label.toUpperCase(), x + 4, page.y + 4, w - 8, { size: 7, font: 'Helvetica-Bold', color: MUTED });
-      text(page, kpi.value, x + 4, page.y + 15, w - 8, { size: 10, font: 'Helvetica-Bold' });
+      text(page, kpi.value, x + 4, page.y + 15, w - 8, { size: 10, font: 'Helvetica-Bold', color: pdfFinColor(kpi.value, { calculated: kpi.label !== 'Revenue' }) });
       if (kpi.detail) text(page, kpi.detail, x + 4, page.y + 28, w - 8, { size: 6.5, color: MUTED });
     });
     page.y += 52;
