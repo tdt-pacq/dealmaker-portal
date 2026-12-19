@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { calcWtf } from '@shared/wtfMath.mjs';
 import CompanyCockpit from './CompanyCockpit';
+import './success-plans.css';
 import {
   archiveSuccessPlanPerson,
   createSuccessPlanPerson,
@@ -637,7 +638,7 @@ export default function SuccessPlansApp() {
                       </select>
                       <button
                         type="button"
-                        className="btn-ghost btn-sm"
+                        className="btn-ghost btn-sm success-plan-remove"
                         onClick={() => patchCompany({ priorities: companyDraft.priorities.filter((_, i) => i !== index) })}
                       >
                         Remove
@@ -668,13 +669,13 @@ export default function SuccessPlansApp() {
                   Years {companyDraft.five_year_goals[0]?.goal_year || year}–{companyDraft.five_year_goals.at(-1)?.goal_year || year} were listed in the workbook. Targets were not filled in.
                 </p>
                 <div style={{ overflowX: 'auto' }}>
-                  <table className="data-table">
+                  <table className="data-table success-plan-goals-table">
                     <thead>
                       <tr>
                         <th>Year</th>
                         <th>GCI target</th>
                         <th>EBITDA target</th>
-                        <th />
+                        <th className="success-plan-goal-actions" />
                       </tr>
                     </thead>
                     <tbody>
@@ -711,10 +712,10 @@ export default function SuccessPlansApp() {
                               }}
                             />
                           </td>
-                          <td style={{ width: 90 }}>
+                          <td className="success-plan-goal-actions">
                             <button
                               type="button"
-                              className="btn-ghost btn-sm"
+                              className="btn-ghost btn-sm success-plan-remove"
                               onClick={() => patchCompany({ five_year_goals: companyDraft.five_year_goals.filter((_, i) => i !== index) })}
                             >
                               Remove
@@ -896,7 +897,7 @@ export default function SuccessPlansApp() {
                   </select>
                   <button
                     type="button"
-                    className="btn-ghost btn-sm"
+                    className="btn-ghost btn-sm success-plan-remove"
                     onClick={() => patchPerson(selected.id, { priorities: draft.priorities.filter((_, i) => i !== index) })}
                   >
                     Remove

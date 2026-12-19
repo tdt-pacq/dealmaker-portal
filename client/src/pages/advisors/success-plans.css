@@ -1,0 +1,20 @@
+/* Five-year goals table: keep the Remove action on one line. */
+.success-plan-goals-table th.success-plan-goal-actions,
+.success-plan-goals-table td.success-plan-goal-actions {
+  width: 1%;
+  min-width: 8.5rem;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  text-align: right;
+  vertical-align: middle;
+}
+
+.success-plan-remove {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  flex-shrink: 0;
+  min-width: max-content;
+  padding: var(--pad-field-y) var(--pad-field-x);
+}
