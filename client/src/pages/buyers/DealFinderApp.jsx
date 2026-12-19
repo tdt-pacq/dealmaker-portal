@@ -1,7 +1,7 @@
 /**
  * DealFinderApp.jsx
  * Deal Finder — Buyer's Academy automated deal search
- * Peterson Acquisitions | The Deal Team
+ * Peterson Acquisitions
  *
  * Advisors configure saved search profiles per buyer (industry, location, price range).
  * Each profile runs daily via server cron and emails results to the buyer.

@@ -1,6 +1,6 @@
 # Dealmaker Portal
 
-Internal tool for Peterson Acquisitions / The Deal Team. See `CLAUDE.md` for architecture, commands, and environment variables.
+Internal tool for Peterson Acquisitions. See `CLAUDE.md` for architecture, commands, and environment variables.
 
 ## UI spacing
 

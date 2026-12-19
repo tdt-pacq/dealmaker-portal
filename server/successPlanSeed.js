@@ -21,7 +21,7 @@ const PLAN_YEAR = 2027;
 
 const COMPANY_2027 = {
   year: PLAN_YEAR,
-  vision: 'To become the #1 SBA acquisition deal team in the country.',
+  vision: 'To become the #1 SBA acquisition firm in the country.',
   mission: 'To create wealth, time, and freedom for clients and ourselves through world-class acquisition and advisory services.',
   deal_values: 'D – Dominate with Discipline · E – Execute Relentlessly · A – Align with Purpose · L – Lead with Honor',
   wtf_number: '',
@@ -220,6 +220,11 @@ function seedSuccessPlans() {
   const db = getDb();
   const existing = db.prepare('SELECT COUNT(*) AS n FROM success_plan_people').get();
   if (existing.n > 0) {
+    db.prepare(`
+      UPDATE success_plan_company
+      SET vision = ?
+      WHERE vision = 'To become the #1 SBA acquisition deal team in the country.'
+    `).run(COMPANY_2027.vision);
     const backfill = backfillEmptyNarratives(db);
     return { seeded: false, year: PLAN_YEAR, backfilled: backfill.people };
   }

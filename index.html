@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Deal Team Marketing Generator</title>
+<title>Peterson Acquisitions Marketing Generator</title>
 <link rel="icon" type="image/png" href="/favicon.png" />
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -56,6 +56,8 @@ label{display:block;font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:4
 #login-view{min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f1117}
 .login-box{width:380px;background:#1e293b;border-radius:10px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6);border:1px solid #2d3748}
 .login-hd{background:#0a0e18;padding:28px 32px;text-align:center;border-bottom:3px solid #2eb860}
+.login-lockup{display:flex;align-items:center;justify-content:center;gap:12px}
+.login-lockup img{height:36px;width:auto;display:block}
 .login-t{font-family:var(--font-d);font-weight:700;font-size:20px;color:#e2e8f0;letter-spacing:1px}
 .login-s{font-family:var(--font-d);font-size:11px;color:#2eb860;letter-spacing:2px;margin-top:3px}
 .login-form{padding:28px 32px;background:#1e293b}
@@ -100,8 +102,13 @@ label{display:block;font-size:13px;font-weight:500;color:#94a3b8;margin-bottom:4
 <div id="login-view">
   <div class="login-box">
     <div class="login-hd">
-      <div class="login-t">PETERSON ACQUISITIONS</div>
-      <div class="login-s">THE DEAL TEAM — INTERNAL PLATFORM</div>
+      <div class="login-lockup">
+        <img src="/phoenix-icon.svg" alt=""/>
+        <div>
+          <div class="login-t">PETERSON ACQUISITIONS</div>
+          <div class="login-s">INTERNAL PLATFORM</div>
+        </div>
+      </div>
     </div>
     <div class="login-form">
       <p style="font-size:13px;color:#94a3b8;margin-bottom:20px;text-align:center;line-height:1.5">Sign in with your <strong style="color:#e2e8f0">@petersonacquisitions.com</strong> Google account to access the platform.</p>
@@ -1584,7 +1591,7 @@ function updateGenBtn() {
 
 // ─── PROMPTS ──────────────────────────────────────────────────────────────────
 
-const SYSTEM_PROMPT = `You are The Deal Team marketing content engine. The Deal Team is the number 1 SBA acquisition advisory firm at Peterson Acquisitions, operating the proprietary QSI system with a 90 percent success rate vs. 20 percent industry average.
+const SYSTEM_PROMPT = `You are the Peterson Acquisitions marketing content engine. Peterson Acquisitions is a top SBA acquisition advisory firm operating the proprietary QSI system with a 90 percent success rate vs. 20 percent industry average.
 
 YOUR MISSION: Transform documents from a completed business engagement into five distinct, production-ready outputs that are narratively consistent, brand-aligned, and immediately usable with minimal editing.
 
@@ -1623,7 +1630,7 @@ OUTPUT FORMAT:
 Return all five outputs wrapped in XML tags exactly as specified in the user prompt. Do not add preamble, commentary, or explanation outside the tags.`;
 
 function buildUserPrompt(price, advisorName, advisorEmail, advisorPhone, website, interviewText, eaText, mpaText, termSheetText, discoveryText) {
-  return `Using the business documents below, generate all five Deal Team outputs. Follow all brand voice, confidentiality, and formatting rules exactly.
+  return `Using the business documents below, generate all five Peterson Acquisitions outputs. Follow all brand voice, confidentiality, and formatting rules exactly.
 
 CONFIRMED ASKING PRICE (EA-VERIFIED): $${price}
 COMPANY WEBSITE: ${website || 'Not provided'}
@@ -1700,7 +1707,7 @@ REASON FOR SELLING:
 [reason from EA]
 
 REPRESENTATION:
-This opportunity is being handled by ${advisorName} with The Deal Team powered by Peterson Acquisitions. An experienced acquisition advisor may follow up to answer questions and guide next steps.
+This opportunity is being handled by ${advisorName} with Peterson Acquisitions. An experienced acquisition advisor may follow up to answer questions and guide next steps.
 
 NEXT STEPS:
 Inquire today for full financials and a confidential business summary. All prospective buyers must sign an NDA and demonstrate financial ability to purchase.
@@ -1859,7 +1866,7 @@ ZONE: ADVISOR_TITLE
 Acquisition Advisor
 
 ZONE: ADVISOR_COMPANY
-The Deal Team | Peterson Acquisitions
+Peterson Acquisitions
 
 ZONE: ADVISOR_PHONE
 ${advisorPhone}
@@ -2396,9 +2403,9 @@ body{font-family:'Inter',Arial,sans-serif;background:#ccc}
   <!-- HEADER -->
   <div style="display:flex;height:248px">
     <div style="width:56%;background:#1A1A1A;padding:14px 20px;display:flex;flex-direction:column">
-      <div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <img src="/phoenix-icon.svg" alt="" style="height:22px;width:auto;display:block"/>
         <div style="font-family:'Oswald',Arial,sans-serif;font-weight:700;font-size:11px;color:#fff;letter-spacing:1.5px">PETERSON ACQUISITIONS</div>
-        <div style="font-family:'Oswald',Arial,sans-serif;font-size:9px;color:${a};letter-spacing:2px;text-transform:uppercase">THE DEAL TEAM</div>
       </div>
       <div style="margin-top:auto">
         <div style="font-family:'Oswald',Arial,sans-serif;font-weight:700;font-size:30px;color:${a};line-height:1.05;text-transform:uppercase">${headlineHtml}</div>
@@ -2449,17 +2456,19 @@ body{font-family:'Inter',Arial,sans-serif;background:#ccc}
     <div style="flex:1">
       <div style="font-family:'Oswald',Arial,sans-serif;font-weight:700;font-size:17px;color:#fff" contenteditable="true" spellcheck="false" data-advisor="name">${esc(advisor.name)}</div>
       <div style="font-size:10px;color:${a};font-weight:600;margin-top:2px">Acquisition Advisor</div>
-      <div style="font-size:10px;color:#64748b;margin-top:1px">The Deal Team | Peterson Acquisitions</div>
+      <div style="font-size:10px;color:#64748b;margin-top:1px">Peterson Acquisitions</div>
     </div>
     <div style="text-align:right;font-size:10px;color:#64748b;line-height:2">
       <div contenteditable="true" spellcheck="false" data-advisor="phone">${esc(advisor.phone)}</div>
       <div contenteditable="true" spellcheck="false" data-advisor="email">${esc(advisor.email)}</div>
       <div style="color:${a}">www.petersonacquisitions.com</div>
     </div>
-    <div style="border-left:1px solid #333;padding-left:16px;text-align:right">
-      <div style="font-family:'Oswald',Arial,sans-serif;font-weight:700;font-size:11px;color:#fff;letter-spacing:1px;line-height:1.4">PETERSON</div>
-      <div style="font-family:'Oswald',Arial,sans-serif;font-weight:700;font-size:11px;color:#fff;letter-spacing:1px;line-height:1.4">ACQUISITIONS</div>
-      <div style="font-size:8px;color:${a};letter-spacing:2px;margin-top:3px">THE DEAL TEAM</div>
+    <div style="border-left:1px solid #333;padding-left:16px;display:flex;align-items:center;gap:8px">
+      <img src="/phoenix-icon.svg" alt="" style="height:22px;width:auto;display:block"/>
+      <div>
+        <div style="font-family:'Oswald',Arial,sans-serif;font-weight:700;font-size:11px;color:#fff;letter-spacing:1px;line-height:1.4">PETERSON</div>
+        <div style="font-family:'Oswald',Arial,sans-serif;font-weight:700;font-size:11px;color:#fff;letter-spacing:1px;line-height:1.4">ACQUISITIONS</div>
+      </div>
     </div>
   </div>
 
@@ -2800,9 +2809,9 @@ function renderCim(sections, colors, imgs, advisor) {
       <div style="font-size:12px;color:rgba(255,255,255,.55);margin-top:8px;line-height:1.65;font-style:italic" data-section="COVER_TAGLINE" contenteditable="true" spellcheck="false">${esc(s('COVER_TAGLINE'))}</div>
     </div>
     <div style="background:${p};padding:16px 52px 20px;border-top:1px solid rgba(255,255,255,.1);display:flex;justify-content:space-between;align-items:center">
-      <div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <img src="/phoenix-icon.svg" alt="" style="height:22px;width:auto;display:block"/>
         <div style="font-family:'Oswald',Arial,sans-serif;font-weight:700;font-size:13px;color:#fff;letter-spacing:1px">PETERSON ACQUISITIONS</div>
-        <div style="font-size:9px;color:${a};letter-spacing:2px;margin-top:2px">THE DEAL TEAM</div>
       </div>
       <div style="font-size:9px;color:rgba(255,255,255,.3);text-align:right;line-height:1.8">
         Offered Exclusively by Peterson Acquisitions<br/>
@@ -2825,7 +2834,7 @@ function renderCim(sections, colors, imgs, advisor) {
     ['Market Price Valuation', 'SBA market price, valuation metrics, funding options'],
     ['Growth Opportunities',   'Expansion and value-add opportunities'],
     ['Transaction Details',    'Price, deal structure, transition plan'],
-    ['Next Steps',             'QSI™ buyer process and deal team introduction'],
+    ['Next Steps',             'QSI™ buyer process and advisor introduction'],
   ];
 
   pages.push(page(`
@@ -2951,7 +2960,7 @@ function renderCim(sections, colors, imgs, advisor) {
       ];
 
   pages.push(page(`
-    ${secHead('Acquisition Team','Your QSI™ Certified Deal Team')}
+    ${secHead('Acquisition Team','Your QSI™ Certified Advisors')}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
       ${team.map(m => {
         const photoHtml = m.photo
@@ -2980,7 +2989,7 @@ function renderCim(sections, colors, imgs, advisor) {
     <div style="font-size:13px;color:rgba(255,255,255,.6);text-align:center;max-width:480px;line-height:1.85">The next step is to determine if this deal is the right fit for you and your goals. We are here to guide you step-by-step through the entire acquisition process to create a win-win for both you and the seller.</div>
     <div style="margin-top:32px;text-align:center;padding:20px 40px;background:rgba(0,0,0,.2);border-radius:8px">
       <div style="font-family:'Oswald',Arial,sans-serif;font-weight:700;font-size:16px;color:#fff" ${ce}>${esc(advisor.name)}</div>
-      <div style="font-size:11px;color:${a};margin-top:4px">Acquisition Advisor · The Deal Team</div>
+      <div style="font-size:11px;color:${a};margin-top:4px">Acquisition Advisor · Peterson Acquisitions</div>
       <div style="font-size:11px;color:rgba(255,255,255,.55);margin-top:5px" ${ce}>${esc(advisor.phone)} · ${esc(advisor.email)}</div>
       <div style="font-size:11px;color:rgba(255,255,255,.3);margin-top:3px">www.petersonacquisitions.com</div>
     </div>

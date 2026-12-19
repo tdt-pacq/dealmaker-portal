@@ -21,7 +21,7 @@ const ENGAGEMENT_STACK_LABELS = [
   'Market Launch & Targeted Buyer Outreach',
   'Buyer Qualification & Buyer Intelligence Report',
   'Lender Positioning, Offer & Structure Support',
-  'Dedicated Deal Team through Close (DD + representation term fill-in)',
+  'Dedicated Peterson Acquisitions team through Close (DD + representation term fill-in)',
 ];
 
 function defaultStackItems() {
@@ -61,7 +61,7 @@ function normalizeStackItem(item, index) {
   }
   if (item && typeof item === 'object') {
     const label = item.label || '';
-    const isCloseItem = index === 12 || /dedicated deal team through close/i.test(label);
+    const isCloseItem = index === 12 || /dedicated (deal team|peterson acquisitions team) through close/i.test(label);
     if (isCloseItem) {
       return {
         label,

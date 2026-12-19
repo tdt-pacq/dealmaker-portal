@@ -479,7 +479,6 @@ function buildHtml(d) {
       ${logo ? `<img class="logo-img" src="${logo}" alt="Peterson Acquisitions" />` : ''}
       <div class="logo-text-block">
         <div class="brand-top">Peterson Acquisitions</div>
-        <div class="brand-sub">The Deal Team</div>
       </div>
     </div>
     <div class="header-right">

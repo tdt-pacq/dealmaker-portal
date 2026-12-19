@@ -100,25 +100,15 @@
   border: none;
 }
 
-/* The stored lockup also contains The Deal Team and a second phoenix.
-   This window shows only the PETERSON ACQUISITIONS wordmark pixels. */
 .deal-report-wordmark {
-  position: relative;
-  width: 217px;
-  height: 22px;
-  overflow: hidden;
-  flex: 0 0 auto;
-}
-
-.deal-report-wordmark img {
-  position: absolute;
-  height: 115px;
-  width: 458px;
-  max-width: none;
-  left: -233px;
-  top: -46px;
-  background: none;
-  border: none;
+  font-family: 'Oswald', sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #1c1917;
+  line-height: 1.2;
+  min-width: 0;
 }
 
 .deal-report-kicker {

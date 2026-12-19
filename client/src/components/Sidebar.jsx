@@ -3,7 +3,7 @@ import { NavLink, Link, useLocation } from 'react-router-dom';
 import ChangePasswordModal from './ChangePasswordModal';
 import { portalSectionsFor } from '../pages/admin/usersAdmin';
 
-// Real TDT Google Docs — override at build time with VITE_RESOURCE_* if needed
+// Resource Google Docs — override at build time with VITE_RESOURCE_* if needed
 const RESOURCE_DEFAULTS = {
   dealSop: 'https://docs.google.com/document/d/12ikT3g8uceMoteDv1EE-d34n63UEBAYSJPoCBFDgFFE/edit',
   marketingSop: 'https://docs.google.com/document/d/1Q8VQOi838hJGKplk_f1vGwqcAhonUqqIHeF-g4VBd1w/edit',
@@ -115,12 +115,12 @@ export default function Sidebar({ collapsed, mobileOpen = false, onToggle, onClo
           to="/"
           onClick={handleNav}
           className="brand-lockup"
-          aria-label="Dealmaker Portal"
-          title="Dealmaker Portal"
+          aria-label="Peterson Acquisitions"
+          title="Peterson Acquisitions"
           style={{ textDecoration: 'none', minWidth: 0 }}
         >
           <img src="/phoenix-icon.svg" alt="" width="64" height="74" />
-          {!collapsed && <span className="brand-lockup-name">Dealmaker Portal</span>}
+          {!collapsed && <span className="brand-lockup-name">Peterson Acquisitions</span>}
         </Link>
 
         <button

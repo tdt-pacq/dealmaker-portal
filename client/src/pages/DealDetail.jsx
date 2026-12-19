@@ -573,7 +573,7 @@ function CbrTab({ deal, onUpdate, needsReview }) {
               : `${elapsed}s elapsed — still working, almost there…`}
           </div>
           <div style={{ marginTop: 20, background: 'rgba(255,255,255,0.94)', borderRadius: 8, padding: '12px 20px', display: 'inline-block', fontSize: 12, color: '#57534e' }}>
-            Cover → TOC → Executive Summary → Products → Marketing → Sales → Customers → Employees → Financials → Growth → Transaction → Deal Team
+            Cover → TOC → Executive Summary → Products → Marketing → Sales → Customers → Employees → Financials → Growth → Transaction → Advisors
           </div>
         </div>
       )}

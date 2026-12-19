@@ -283,7 +283,7 @@ async function searchOffMarket(profile) {
     model: 'claude-sonnet-5',
     max_tokens: 4000,
     tools: [{ type: 'web_search_20250305', name: 'web_search' }],
-    system: `You are a business prospecting researcher for Peterson Acquisitions — The Deal Team, a top SBA acquisition advisory firm.
+    system: `You are a business prospecting researcher for Peterson Acquisitions, a top SBA acquisition advisory firm.
 Your job: find established, privately-owned businesses that are NOT currently listed for sale but could be strong acquisition candidates.
 Use Google Maps, Yelp, LinkedIn, and public business directories to find real businesses.
 Focus on owner-operated businesses that appear to be in the right size/revenue range.
@@ -402,7 +402,7 @@ function buildEmailHtml(profile, results) {
 
     <!-- Header -->
     <div style="background:#0a1628;padding:24px 32px;border-bottom:3px solid #2eb860;">
-      <div style="font-size:11px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#2eb860;margin-bottom:6px;">Peterson Acquisitions — The Deal Team</div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#2eb860;margin-bottom:6px;">Peterson Acquisitions</div>
       <div style="font-size:22px;font-weight:700;color:#e2e8f0;letter-spacing:1px;text-transform:uppercase;">Deal Finder</div>
       <div style="font-size:13px;color:#64748b;margin-top:6px;">Buyer's Academy — Automated Deal Search</div>
     </div>
@@ -437,7 +437,7 @@ function buildEmailHtml(profile, results) {
       <div style="font-size:12px;color:#334155;line-height:1.6;">
         This report was automatically generated on ${date} by the Peterson Acquisitions Deal Finder system.<br>
         Listings and prospects are sourced via AI-assisted web research and may not be exhaustive.<br>
-        <strong style="color:#475569;">Questions?</strong> Contact your Deal Team advisor directly.
+        <strong style="color:#475569;">Questions?</strong> Contact your Peterson Acquisitions advisor directly.
       </div>
     </div>
 
@@ -468,7 +468,7 @@ async function sendEmail(profile, results) {
   if (process.env.ADVISOR_CC_EMAIL) ccList.push(process.env.ADVISOR_CC_EMAIL);
 
   const info = await transporter.sendMail({
-    from:    `"Deal Finder | The Deal Team" <${fromAddress}>`,
+    from:    `"Deal Finder | Peterson Acquisitions" <${fromAddress}>`,
     to:      profile.buyer_email,
     cc:      ccList.length ? ccList : undefined,
     subject: `Deal Finder: ${profile.industry} in ${profile.location} — ${date}`,
