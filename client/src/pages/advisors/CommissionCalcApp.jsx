@@ -154,6 +154,7 @@ export default function CommissionCalcApp() {
   const exportPDF = () => {
     const date = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
     const f = n => n === 0 ? '—' : '$' + Math.abs(Math.round(n)).toLocaleString();
+    const fs = n => n === 0 ? '—' : (n < 0 ? '-' : '') + '$' + Math.abs(Math.round(n)).toLocaleString();
     const fp = n => n.toFixed(1) + '%';
 
     const waterfallRows = [];
@@ -162,7 +163,7 @@ export default function CommissionCalcApp() {
       s.expenses.filter(e => pn(e.amount) > 0).forEach(e => {
         waterfallRows.push(`<tr class="indent"><td colspan="2">${e.label || 'Expense'}</td><td class="amt ${finClass(pn(e.amount), { deduction: true })}">(${f(pn(e.amount))})</td></tr>`);
       });
-      waterfallRows.push(`<tr class="subtotal"><td colspan="2">Net GCI After Expenses</td><td class="amt ${finClass(netAfterExp)}">${f(netAfterExp)}</td></tr>`);
+      waterfallRows.push(`<tr class="subtotal"><td colspan="2">Net GCI After Expenses</td><td class="amt ${finClass(netAfterExp)}">${fs(netAfterExp)}</td></tr>`);
     }
     if (totalReferrals > 0) {
       s.referrals.forEach((r, i) => {
@@ -171,11 +172,11 @@ export default function CommissionCalcApp() {
         const sub = r.type === 'pct' ? ` (${pn(r.value)}% of GCI)` : ' (flat)';
         waterfallRows.push(`<tr class="indent"><td colspan="2">${r.label || 'Referral'}${sub}</td><td class="amt ${finClass(amt, { deduction: true })}">(${f(amt)})</td></tr>`);
       });
-      waterfallRows.push(`<tr class="subtotal"><td colspan="2">Net GCI After Referrals</td><td class="amt ${finClass(netAfterRef)}">${f(netAfterRef)}</td></tr>`);
+      waterfallRows.push(`<tr class="subtotal"><td colspan="2">Net GCI After Referrals</td><td class="amt ${finClass(netAfterRef)}">${fs(netAfterRef)}</td></tr>`);
     }
     if (pn(s.advisorPct) < 100) {
       waterfallRows.push(`<tr class="indent"><td colspan="2">Brokerage Retention (${fp(100 - pn(s.advisorPct))})</td><td class="amt ${finClass(brokerRetain, { deduction: true })}">(${f(brokerRetain)})</td></tr>`);
-      waterfallRows.push(`<tr class="subtotal"><td colspan="2">Advisor Share (${fp(pn(s.advisorPct))})</td><td class="amt ${finClass(advisorShare)}">${f(advisorShare)}</td></tr>`);
+      waterfallRows.push(`<tr class="subtotal"><td colspan="2">Advisor Share (${fp(pn(s.advisorPct))})</td><td class="amt ${finClass(advisorShare)}">${fs(advisorShare)}</td></tr>`);
     }
     if (totalTeam > 0) {
       s.teamSplits.forEach((t, i) => {
@@ -184,7 +185,7 @@ export default function CommissionCalcApp() {
         waterfallRows.push(`<tr class="indent"><td colspan="2">${t.label || 'Team Member'} (${pn(t.pct)}%)</td><td class="amt ${finClass(amt, { deduction: true })}">(${f(amt)})</td></tr>`);
       });
     }
-    waterfallRows.push(`<tr class="final"><td colspan="2">Advisor Net Commission</td><td class="amt ${finClass(advisorNet)}">${f(advisorNet)}</td></tr>`);
+    waterfallRows.push(`<tr class="final"><td colspan="2">Advisor Net Commission</td><td class="amt ${finClass(advisorNet)}">${fs(advisorNet)}</td></tr>`);
 
     const sensitivityRows = [-20, -10, 0, 10, 20].map(d => {
       const p = salePrice * (1 + d / 100);
@@ -195,7 +196,7 @@ export default function CommissionCalcApp() {
       const advS = netR * (pn(s.advisorPct) / 100);
       const net  = advS - s.teamSplits.reduce((sum, t) => sum + advS * (pn(t.pct) / 100), 0);
       const cls  = d === 0 ? ' class="base"' : '';
-      return `<tr${cls}><td class="ink">${f(p)}${d !== 0 ? ` <span class="delta">(${d > 0 ? '+' : ''}${d}%)</span>` : ''}</td><td class="${finClass(g)}">${f(g)}</td><td class="${finClass(net)}">${f(net)}</td></tr>`;
+      return `<tr${cls}><td class="ink">${f(p)}${d !== 0 ? ` <span class="delta">(${d > 0 ? '+' : ''}${d}%)</span>` : ''}</td><td class="${finClass(g)}">${f(g)}</td><td class="${finClass(net)}">${fs(net)}</td></tr>`;
     }).join('');
 
     const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
@@ -215,7 +216,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}
 td,th{padding:5px 0;vertical-align:baseline}
 th{color:#57534e;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;padding-bottom:7px;border-bottom:1px solid #e2e8f0}
 td:last-child,th:last-child{text-align:right;font-family:monospace}
-td:nth-child(2){color:#57534e;font-size:11px;padding:0 12px}
+td.sub{color:#57534e;font-size:11px;padding:0 12px}
 tr.gci td{font-weight:600;font-size:14px;padding-top:0}
 tr.indent td{padding-left:14px;color:#57534e}
 tr.subtotal td{font-weight:600;border-top:1px solid #e2e8f0;padding-top:7px;padding-bottom:7px}
@@ -237,7 +238,7 @@ tr.base td{background:#fff7f3;font-weight:700}
 <div class="hero">
   <div>
     <div class="hero-label">Advisor Net Commission</div>
-    <div class="hero-amount ${finClass(advisorNet)}">${f(advisorNet)}</div>
+    <div class="hero-amount ${finClass(advisorNet)}">${fs(advisorNet)}</div>
   </div>
   <div class="hero-meta">
     <div>${f(salePrice)} sale price</div>
@@ -424,7 +425,7 @@ ${salePrice > 0 ? `<div class="section">
                 Advisor Net Commission
               </div>
               <div style={{ ...mono, fontSize: 32, color: finColor(advisorNet) }}>
-                {fmtD(advisorNet)}
+                {fmtDSigned(advisorNet)}
               </div>
               {salePrice > 0 && (
                 <div style={{ fontSize: 12, color: '#57534e', marginTop: 4 }}>
@@ -459,7 +460,7 @@ ${salePrice > 0 ? `<div class="section">
                         amount={`(${fmtD(pn(e.amount))})`} color={finColor(pn(e.amount), { deduction: true })} />
                     ))}
                     <WRow label="Net GCI After Expenses" bold borderTop
-                      amount={fmtD(netAfterExp)} color={finColor(netAfterExp)} />
+                      amount={fmtDSigned(netAfterExp)} color={finColor(netAfterExp)} />
                   </>
                 )}
 
@@ -474,7 +475,7 @@ ${salePrice > 0 ? `<div class="section">
                       return <WRow key={r.id} label={r.label || 'Referral'} sub={sub} indent amount={`(${fmtD(amt)})`} color={finColor(amt, { deduction: true })} />;
                     })}
                     <WRow label="Net GCI After Referrals" bold borderTop
-                      amount={fmtD(netAfterRef)} color={finColor(netAfterRef)} />
+                      amount={fmtDSigned(netAfterRef)} color={finColor(netAfterRef)} />
                   </>
                 )}
 
@@ -485,7 +486,7 @@ ${salePrice > 0 ? `<div class="section">
                       amount={`(${fmtD(brokerRetain)})`} color={finColor(brokerRetain, { deduction: true })} />
                     <WRow label="Advisor Share" bold borderTop
                       sub={`${pn(s.advisorPct).toFixed(1)}% of net`}
-                      amount={fmtD(advisorShare)} color={finColor(advisorShare)} />
+                      amount={fmtDSigned(advisorShare)} color={finColor(advisorShare)} />
                   </>
                 )}
 
@@ -508,7 +509,7 @@ ${salePrice > 0 ? `<div class="section">
                     Advisor Net
                   </span>
                   <span style={{ ...mono, fontSize: 20, color: finColor(advisorNet) }}>
-                    {fmtD(advisorNet)}
+                    {fmtDSigned(advisorNet)}
                   </span>
                 </div>
 
@@ -556,7 +557,7 @@ ${salePrice > 0 ? `<div class="section">
                         </td>
                         <td style={{ textAlign: 'right', padding: '5px 0', color: finColor(g), fontFamily: 'monospace' }}>{fmtD(g)}</td>
                         <td style={{ textAlign: 'right', padding: '5px 0', color: finColor(advNet), fontFamily: 'monospace', fontWeight: 700 }}>
-                          {fmtD(advNet)}
+                          {fmtDSigned(advNet)}
                         </td>
                       </tr>
                     );
