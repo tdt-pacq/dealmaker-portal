@@ -236,6 +236,9 @@ label.flex {
   font-variant-numeric: tabular-nums lining-nums;
   min-width: 0;
 }
+.fin-pos { color: #166534; }
+.fin-neg { color: #b91c1c; }
+.fin-ink { color: #1c1917; }
 .section-kicker {
   margin: var(--gap-section) 0 var(--space-3);
 }

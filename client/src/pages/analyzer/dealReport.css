@@ -290,8 +290,10 @@
 
 .deal-report tr.deal-report-sde td {
   background: #f8efe8;
-  color: #9a3412;
   font-weight: 700;
+}
+.deal-report tr.deal-report-sde td:first-child {
+  color: #9a3412;
 }
 
 .deal-report .num-neg { color: #b91c1c; }

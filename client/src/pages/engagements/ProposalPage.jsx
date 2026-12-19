@@ -512,7 +512,7 @@ export default function ProposalPage() {
               hint="Fill-in only. Do not assume $2,500 or $23,000 — enter the fee for this engagement."
             />
             {inv.launchFee !== '' && inv.launchFee != null && Number(String(inv.launchFee).replace(/[$,]/g, '')) > 0 && (
-              <div style={{ fontFamily: 'Oswald, sans-serif', fontSize: 28, color: '#C4592F', marginTop: 4 }}>
+              <div style={{ fontFamily: 'Oswald, sans-serif', fontSize: 28, color: '#1c1917', marginTop: 4 }}>
                 {fmtMoney(String(inv.launchFee).replace(/[$,]/g, ''))}
               </div>
             )}

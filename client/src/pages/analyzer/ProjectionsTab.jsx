@@ -18,6 +18,7 @@ import {
   projectionBaseline,
   rankedImpacts,
 } from './projections.js';
+import { FIN_INK, finFormattedColor, finMoneyColor } from '../../finColors.js';
 
 const YEARS = ['Today', 'Year 1', 'Year 2', 'Year 3'];
 
@@ -109,7 +110,7 @@ function ProjectionTable({ rows, multiple, showAdj }) {
         const delta = row[key] - rows[0][key];
         return (
           <td key={YEARS[i]}>
-            <span className="proj-num">{fmtMoney(row[key])}</span>
+            <span className="proj-num" style={{ color: key === 'rev' || key === 'opx' ? FIN_INK : finMoneyColor(row[key]) }}>{fmtMoney(row[key])}</span>
             {i > 0 && (
               <span className={`proj-delta ${opts.mute ? 'proj-muted' : tone(delta)}`}>{fmtSigned(delta)}</span>
             )}
@@ -189,8 +190,8 @@ function SdeChart({ projected, baseline }) {
         return (
           <g key={labels[i]}>
             <rect x={cx - bw - 3} y={yb} width={bw} height={hb} rx="4" fill="#d6cec5" />
-            <rect x={cx + 3} y={yp} width={bw} height={hp} rx="4" fill="#C4592F" />
-            <text x={cx + 3 + bw / 2} y={Math.max(14, yp - 8)} textAnchor="middle" fontSize="11" fontWeight="700" fill="#9A4022">{fmtCompact(row.sde)}</text>
+            <rect x={cx + 3} y={row.sde < 0 ? zeroY : yp} width={bw} height={row.sde < 0 ? Math.max(0, yOf(row.sde) - zeroY) : hp} rx="4" fill={row.sde < 0 ? '#b91c1c' : '#166534'} />
+            <text x={cx + 3 + bw / 2} y={row.sde < 0 ? Math.min(H - 28, yOf(row.sde) + 14) : Math.max(14, yp - 8)} textAnchor="middle" fontSize="11" fontWeight="700" fill={finMoneyColor(row.sde)}>{fmtCompact(row.sde)}</text>
             <text x={cx} y={H - 14} textAnchor="middle" fontSize="12" fill="#44403c">{labels[i]}</text>
           </g>
         );
@@ -391,7 +392,7 @@ export default function ProjectionsTab({ state, set, onSave }) {
                   {baselineKpis(base).map(item => (
                     <div key={item.k} className={item.hl ? 'proj-kpi is-hl' : 'proj-kpi'}>
                       <div className="k">{item.k}</div>
-                      <div className="v">{item.v}</div>
+                      <div className="v" style={{ color: item.k === 'Revenue' || item.k === 'Cost of goods' || item.k === 'Operating expenses' || item.k === 'Owner comp' || item.k === 'Multiple in use' ? FIN_INK : finFormattedColor(item.v) }}>{item.v}</div>
                       {item.s ? <div className="s">{item.s}</div> : null}
                     </div>
                   ))}
@@ -462,19 +463,19 @@ export default function ProjectionsTab({ state, set, onSave }) {
                 <div className="proj-heads">
                   <div className="proj-head-card">
                     <div className="k">Year 3 revenue</div>
-                    <div className="v">{fmtCompact(y3.rev)}</div>
+                    <div className="v" style={{ color: finMoneyColor(y3.rev) }}>{fmtCompact(y3.rev)}</div>
                     <div className={`d ${tone(y3.rev - base.rev)}`}>{fmtSigned(y3.rev - base.rev)} vs today</div>
                   </div>
                   <div className="proj-head-card" data-testid="proj-y3-sde">
                     <div className="k">Year 3 SDE</div>
-                    <div className="v">{fmtCompact(y3.sde)}</div>
+                    <div className="v" style={{ color: finMoneyColor(y3.sde) }}>{fmtCompact(y3.sde)}</div>
                     <div className={`d ${tone(totalDelta)}`}>
                       {fmtSigned(totalDelta)}{base.sde ? ` (${Math.round(totalDelta / base.sde * 100)}%)` : ''}
                     </div>
                   </div>
                   <div className="proj-head-card is-accent">
                     <div className="k">Year 3 implied value</div>
-                    <div className="v">{fmtCompact(y3.val)}</div>
+                    <div className="v" style={{ color: finMoneyColor(y3.val) }}>{fmtCompact(y3.val)}</div>
                     <div className={`d ${tone(y3.val - base.sde * base.multiple)}`}>{fmtSigned(y3.val - base.sde * base.multiple)} added value</div>
                   </div>
                 </div>
@@ -526,7 +527,7 @@ export default function ProjectionsTab({ state, set, onSave }) {
                               className="proj-bar"
                               style={{
                                 width: `${Math.abs(item.delta) / maxAbs * 100}%`,
-                                background: item.delta < 0 ? '#b91c1c' : '#C4592F',
+                                background: item.delta < 0 ? '#b91c1c' : '#166534',
                               }}
                             />
                           </div>

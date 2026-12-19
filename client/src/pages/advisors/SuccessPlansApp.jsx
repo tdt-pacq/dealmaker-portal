@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { calcWtf } from '@shared/wtfMath.mjs';
 import CompanyCockpit from './CompanyCockpit';
+import { FIN_INK, finMoneyColor } from '../../finColors.js';
 import './success-plans.css';
 import {
   archiveSuccessPlanPerson,
@@ -167,13 +168,13 @@ function ProgressRow({ label, actual, target, format }) {
   );
 }
 
-function Kpi({ label, value, detail }) {
+function Kpi({ label, value, detail, color = '#1c1917' }) {
   return (
     <div className="card" style={{ padding: '20px 24px' }}>
       <div style={{ fontSize: 11, letterSpacing: 0.8, textTransform: 'uppercase', color: '#57534e', fontWeight: 700 }}>
         {label}
       </div>
-      <div style={{ fontFamily: 'Oswald, sans-serif', fontSize: 28, color: '#1c1917', marginTop: 6, lineHeight: 1.1 }}>
+      <div style={{ fontFamily: 'Oswald, sans-serif', fontSize: 28, color, marginTop: 6, lineHeight: 1.1 }}>
         {value}
       </div>
       <div style={{ fontSize: 12, color: '#57534e', marginTop: 6 }}>{detail}</div>
@@ -181,7 +182,7 @@ function Kpi({ label, value, detail }) {
   );
 }
 
-function CalcRow({ label, value, last }) {
+function CalcRow({ label, value, last, color = '#166534' }) {
   return (
     <div style={{
       display: 'flex',
@@ -191,7 +192,7 @@ function CalcRow({ label, value, last }) {
       borderBottom: last ? 'none' : '1px solid #e6dfd6',
     }}>
       <span style={{ color: '#57534e', fontSize: 13 }}>{label}</span>
-      <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#A34826' }}>{value}</span>
+      <span style={{ fontFamily: 'monospace', fontWeight: 700, color }}>{value}</span>
     </div>
   );
 }
@@ -499,10 +500,10 @@ export default function SuccessPlansApp() {
             onSelect={setMode}
           />
           <div className="plan-kpis">
-            <Kpi label="Team committed GCI income" value={money(data.kpis.team_committed_gci_income)} detail="Sum of personal income targets" />
-            <Kpi label="Gross production required" value={money(data.kpis.gross_production_required)} detail="Personal income ÷ commission split" />
+            <Kpi label="Team committed GCI income" value={money(data.kpis.team_committed_gci_income)} detail="Sum of personal income targets" color={finMoneyColor(data.kpis.team_committed_gci_income)} />
+            <Kpi label="Gross production required" value={money(data.kpis.gross_production_required)} detail="Personal income ÷ commission split" color={finMoneyColor(data.kpis.gross_production_required)} />
             <Kpi label="Deals to close" value={data.kpis.deals_to_close.toLocaleString('en-US')} detail="Rounded up from production math" />
-            <Kpi label="Pipeline committed" value={money(data.kpis.pipeline_commission)} detail="Engagement pipeline, commission basis" />
+            <Kpi label="Pipeline committed" value={money(data.kpis.pipeline_commission)} detail="Engagement pipeline, commission basis" color={finMoneyColor(data.kpis.pipeline_commission)} />
           </div>
           <div style={{ fontSize: 12, color: '#57534e', marginBottom: 18 }}>
             Target engagement pipeline (deal volume) {money(data.kpis.pipeline_deal_volume)}
@@ -532,18 +533,18 @@ export default function SuccessPlansApp() {
                     <tr key={person.id} onClick={() => setMode(person.id)} style={{ cursor: 'pointer' }}>
                       <td style={{ color: '#A34826', fontWeight: 600 }}>{person.name}</td>
                       <td style={{ color: '#57534e' }}>{person.role || '—'}</td>
-                      <td style={{ textAlign: 'right' }}>{money(person.personal_income_target)}</td>
-                      <td style={{ textAlign: 'right' }}>{money(person.gross_production)}</td>
-                      <td style={{ textAlign: 'right' }}>{person.deals_to_close}</td>
-                      <td style={{ textAlign: 'right' }}>{pctLabel(person.pct_of_team)}</td>
+                      <td style={{ textAlign: 'right', color: FIN_INK }}>{money(person.personal_income_target)}</td>
+                      <td style={{ textAlign: 'right', color: finMoneyColor(person.gross_production) }}>{money(person.gross_production)}</td>
+                      <td style={{ textAlign: 'right', color: FIN_INK }}>{person.deals_to_close}</td>
+                      <td style={{ textAlign: 'right', color: FIN_INK }}>{pctLabel(person.pct_of_team)}</td>
                     </tr>
                   ))}
                   <tr>
                     <td colSpan={2} style={{ fontWeight: 700 }}>Team</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>{money(data.kpis.team_committed_gci_income)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>{money(data.kpis.gross_production_required)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>{data.kpis.deals_to_close}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>100%</td>
+                    <td style={{ textAlign: 'right', fontWeight: 700, color: finMoneyColor(data.kpis.team_committed_gci_income) }}>{money(data.kpis.team_committed_gci_income)}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 700, color: finMoneyColor(data.kpis.gross_production_required) }}>{money(data.kpis.gross_production_required)}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 700, color: FIN_INK }}>{data.kpis.deals_to_close}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 700, color: FIN_INK }}>100%</td>
                   </tr>
                 </tbody>
               </table>
@@ -835,11 +836,11 @@ export default function SuccessPlansApp() {
             <div className="card">
               <div className="card-header"><span className="card-title">Production math</span></div>
               <div className="card-body">
-                <CalcRow label="Gross Production Required" value={money(calc.grossProduction)} />
-                <CalcRow label="Deals to Close" value={calc.dealsToClose ? String(calc.dealsToClose) : '—'} />
-                <CalcRow label="Engagement Pipeline Needed (commission)" value={money(calc.pipelineCommission)} />
-                <CalcRow label="Target Engagement Pipeline (deal volume)" value={money(calc.pipelineDealVolume)} />
-                <CalcRow label="Engagements Needed" value={calc.engagementsNeeded ? String(calc.engagementsNeeded) : '—'} last />
+                <CalcRow label="Gross Production Required" value={money(calc.grossProduction)} color={finMoneyColor(calc.grossProduction)} />
+                <CalcRow label="Deals to Close" value={calc.dealsToClose ? String(calc.dealsToClose) : '—'} color={FIN_INK} />
+                <CalcRow label="Engagement Pipeline Needed (commission)" value={money(calc.pipelineCommission)} color={finMoneyColor(calc.pipelineCommission)} />
+                <CalcRow label="Target Engagement Pipeline (deal volume)" value={money(calc.pipelineDealVolume)} color={finMoneyColor(calc.pipelineDealVolume)} />
+                <CalcRow label="Engagements Needed" value={calc.engagementsNeeded ? String(calc.engagementsNeeded) : '—'} color={FIN_INK} last />
                 <p style={{ fontSize: 11, color: '#57534e', margin: '12px 0 0' }}>
                   Gross = income ÷ split. Deals round up from gross ÷ (deal size × commission rate). Pipeline and engagements use deals ÷ close ratio.
                 </p>

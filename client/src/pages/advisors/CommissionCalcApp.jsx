@@ -243,7 +243,7 @@ tr.base td{background:#fff7f3;font-weight:700}
   <div class="hero-meta">
     <div>${f(salePrice)} sale price</div>
     <div>${fp(commRate)} commission rate</div>
-    ${salePrice > 0 ? `<div>${fp(effectivePct)} effective rate</div>` : ''}
+    ${salePrice > 0 ? `<div style="color:${effectivePct < 0 ? FIN_NEG : FIN_INK}">${fp(effectivePct)} effective rate</div>` : ''}
   </div>
 </div>
 <div class="section">
@@ -429,7 +429,7 @@ ${salePrice > 0 ? `<div class="section">
               </div>
               {salePrice > 0 && (
                 <div style={{ fontSize: 12, color: '#57534e', marginTop: 4 }}>
-                  {fmtPct(effectivePct)} of {fmtD(salePrice)} sale price
+                  <span style={{ color: effectivePct < 0 ? FIN_NEG : FIN_INK }}>{fmtPct(effectivePct)}</span> of {fmtD(salePrice)} sale price
                 </div>
               )}
             </div>
@@ -517,7 +517,7 @@ ${salePrice > 0 ? `<div class="section">
                 {salePrice > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 2 }}>
                     <span style={{ fontSize: 11, color: '#44403c', fontFamily: 'system-ui, sans-serif' }}>Effective rate on sale price</span>
-                    <span style={{ ...mono, fontSize: 11, color: FIN_INK }}>{fmtPct(effectivePct)}</span>
+                    <span style={{ ...mono, fontSize: 11, color: effectivePct < 0 ? FIN_NEG : FIN_INK }}>{fmtPct(effectivePct)}</span>
                   </div>
                 )}
 
