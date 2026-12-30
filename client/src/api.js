@@ -145,3 +145,10 @@ export const createSuccessPlanPerson = (data) => api.post('/success-plans/people
 export const archiveSuccessPlanPerson = (id, year) => api.post(`/success-plans/people/${id}/archive`, { year });
 export const restoreSuccessPlanPerson = (id, year) => api.post(`/success-plans/people/${id}/restore`, { year });
 export const createSuccessPlanYear = (year) => api.post('/success-plans/years', { year });
+
+// Closing invoices
+export const fetchInvoices = () => api.get('/invoices');
+export const fetchInvoice = (id) => api.get(`/invoices/${id}`);
+export const createInvoice = (data) => api.post('/invoices', data);
+export const updateInvoice = (id, data) => api.put(`/invoices/${id}`, data);
+export const updateInvoiceStatus = (id, status) => api.patch(`/invoices/${id}/status`, { status });
