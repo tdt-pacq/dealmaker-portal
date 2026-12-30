@@ -17,6 +17,8 @@ const DealFinderApp = lazy(() => import('./pages/buyers/DealFinderApp'));
 const OtpApp = lazy(() => import('./pages/otp/OtpApp'));
 const RedactApp = lazy(() => import('./pages/redact/RedactApp'));
 const CommissionCalcApp = lazy(() => import('./pages/advisors/CommissionCalcApp'));
+const InvoicesApp = lazy(() => import('./pages/advisors/InvoicesApp'));
+const InvoicePrintPage = lazy(() => import('./pages/advisors/InvoicePrintPage'));
 const SuccessPlansApp = lazy(() => import('./pages/advisors/SuccessPlansApp'));
 const EngagementsList = lazy(() => import('./pages/engagements/EngagementsList'));
 const ProposalPage = lazy(() => import('./pages/engagements/ProposalPage'));
@@ -126,6 +128,7 @@ function PublicShareLayout() {
 
 function AuthenticatedShell({ onSignOut, showOnboarding, onCloseOnboarding }) {
   const location = useLocation();
+  const invoicePrint = /^\/invoices\/[^/]+\/print\/?$/.test(location.pathname);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
@@ -150,6 +153,16 @@ function AuthenticatedShell({ onSignOut, showOnboarding, onCloseOnboarding }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [mobileNavOpen]);
+
+  if (invoicePrint) {
+    return (
+      <Suspense fallback={<LoadingFallback />}>
+        <Routes>
+          <Route path="/invoices/:id/print" element={<InvoicePrintPage />} />
+        </Routes>
+      </Suspense>
+    );
+  }
 
   return (
     <div className={`portal-shell${mobileNavOpen ? ' nav-open' : ''}`}>
@@ -199,6 +212,9 @@ function AuthenticatedShell({ onSignOut, showOnboarding, onCloseOnboarding }) {
               <Route path="/otp" element={<OtpApp />} />
               <Route path="/redact" element={<RedactApp />} />
               <Route path="/commission" element={<CommissionCalcApp />} />
+              <Route path="/invoices" element={<InvoicesApp />} />
+              <Route path="/invoices/new" element={<InvoicesApp />} />
+              <Route path="/invoices/:id" element={<InvoicesApp />} />
               <Route path="/success-plan" element={<SuccessPlansApp />} />
               <Route path="/engagements" element={<EngagementsList />} />
               <Route path="/engagements/:token" element={<ProposalPage />} />

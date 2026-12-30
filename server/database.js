@@ -253,6 +253,47 @@ function initSchema() {
     CREATE INDEX IF NOT EXISTS idx_success_plans_year ON success_plans (year);
     CREATE INDEX IF NOT EXISTS idx_success_priorities_year ON success_plan_priorities (year, person_id);
   `);
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS invoice_sequences (
+      year     INTEGER PRIMARY KEY,
+      last_seq INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS invoices (
+      id                       TEXT PRIMARY KEY,
+      invoice_number           TEXT NOT NULL UNIQUE,
+      invoice_date             TEXT NOT NULL,
+      status                   TEXT NOT NULL DEFAULT 'draft',
+      due_terms                TEXT NOT NULL DEFAULT 'Due at closing',
+      bill_to_contact          TEXT NOT NULL DEFAULT '',
+      bill_to_company          TEXT NOT NULL DEFAULT '',
+      bill_to_street           TEXT NOT NULL DEFAULT '',
+      bill_to_city_state_zip   TEXT NOT NULL DEFAULT '',
+      bill_to_phone            TEXT NOT NULL DEFAULT '',
+      bill_to_email            TEXT NOT NULL DEFAULT '',
+      closing_file_number      TEXT NOT NULL DEFAULT '',
+      broker_legal_name        TEXT NOT NULL DEFAULT '',
+      business_name            TEXT NOT NULL DEFAULT '',
+      seller_legal_entity      TEXT NOT NULL DEFAULT '',
+      buyer_legal_entity       TEXT NOT NULL DEFAULT '',
+      expected_closing_date    TEXT NOT NULL DEFAULT '',
+      line_description         TEXT NOT NULL DEFAULT 'Broker Commission',
+      purchase_price           REAL NOT NULL DEFAULT 0,
+      commission_pct           REAL NOT NULL DEFAULT 0,
+      min_commission           REAL NOT NULL DEFAULT 0,
+      line_total               REAL NOT NULL DEFAULT 0,
+      agreement_date           TEXT NOT NULL DEFAULT '',
+      agreement_paragraph      TEXT NOT NULL DEFAULT '',
+      notes                    TEXT NOT NULL DEFAULT '',
+      created_at               TEXT NOT NULL,
+      updated_at               TEXT NOT NULL,
+      created_by_user_id       TEXT,
+      created_by_display_name  TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_invoices_date ON invoices (invoice_date DESC, invoice_number DESC);
+  `);
 }
 
 function seedTestDeal() {

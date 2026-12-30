@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 let _nextId = 1;
@@ -106,6 +107,7 @@ function WRow({ label, sub, amount, color = '#1c1917', bold = false, indent = fa
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function CommissionCalcApp() {
+  const navigate = useNavigate();
   const [s, setS] = useState(initState);
   const set = patch => setS(prev => ({ ...prev, ...patch }));
 
@@ -286,14 +288,33 @@ ${salePrice > 0 ? `<div class="section">
             Calculate advisor net from GCI after expenses, referrals, and brokerage splits.
           </p>
         </div>
-        <button
-          type="button"
-          className="commission-export-pdf"
-          onClick={exportPDF}
-          disabled={grossGCI === 0}
-        >
-          ⬇ Export PDF
-        </button>
+        <div className="commission-header-actions">
+          <button
+            type="button"
+            className="commission-generate-invoice"
+            disabled={grossGCI === 0}
+            onClick={() => navigate('/invoices/new', {
+              state: {
+                prefill: {
+                  business_name: s.dealName,
+                  purchase_price: salePrice || '',
+                  commission_pct: commRate || '',
+                  min_commission: minComm > 0 && rawGCI < minComm ? minComm : '',
+                },
+              },
+            })}
+          >
+            Generate Invoice
+          </button>
+          <button
+            type="button"
+            className="commission-export-pdf"
+            onClick={exportPDF}
+            disabled={grossGCI === 0}
+          >
+            ⬇ Export PDF
+          </button>
+        </div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, alignItems: 'start' }}>
