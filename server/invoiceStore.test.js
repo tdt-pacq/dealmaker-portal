@@ -34,6 +34,19 @@ test('invoice numbers use PACQ-YYYY-NNN from the invoice date year', () => {
   assert.equal(first.invoice_number, 'PACQ-2027-001');
   assert.match(first.invoice_number, /^PACQ-\d{4}-\d{3}$/);
   assert.equal(first.line_total, 500000);
+  assert.equal(first.broker_legal_name, 'Peterson Acquisitions');
+});
+
+test('saving an existing invoice keeps its stored broker legal name', () => {
+  const created = store.createInvoice(draft({
+    invoice_date: '2027-04-01',
+    broker_legal_name: 'Peterson LAMPS HQ LLC dba Peterson Acquisitions',
+  }));
+  const updated = store.updateInvoice(created.id, {
+    ...created,
+    bill_to_company: 'Updated Title',
+  });
+  assert.equal(updated.broker_legal_name, 'Peterson LAMPS HQ LLC dba Peterson Acquisitions');
 });
 
 test('sequence restarts at 001 each year and keeps going within a year', () => {

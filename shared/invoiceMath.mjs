@@ -3,7 +3,7 @@
  * Totals are gross commission only — never advisor splits or referral fees.
  */
 
-const DEFAULT_BROKER_LEGAL_NAME = 'Peterson LAMPS HQ LLC dba Peterson Acquisitions';
+const DEFAULT_BROKER_LEGAL_NAME = 'Peterson Acquisitions';
 const DEFAULT_DUE_TERMS = 'Due at closing';
 const DEFAULT_LINE_DESCRIPTION = 'Broker Commission';
 const PAYMENT_INSTRUCTIONS = 'Payable to Peterson Acquisitions at closing. W-9 available upon request.';
