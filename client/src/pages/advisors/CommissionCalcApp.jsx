@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { DEFAULT_BROKER_LEGAL_NAME } from '@shared/invoiceMath.mjs';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 let _nextId = 1;
@@ -300,6 +301,7 @@ ${salePrice > 0 ? `<div class="section">
                   purchase_price: salePrice || '',
                   commission_pct: commRate || '',
                   min_commission: minComm > 0 && rawGCI < minComm ? minComm : '',
+                  broker_legal_name: DEFAULT_BROKER_LEGAL_NAME,
                 },
               },
             })}

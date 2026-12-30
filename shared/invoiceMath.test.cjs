@@ -1,6 +1,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  DEFAULT_BROKER_LEGAL_NAME,
+  emptyInvoiceDraft,
   invoiceLineTotal,
   floorApplied,
   formatInvoiceMoney,
@@ -42,6 +44,11 @@ test('agreement reference matches the closing sentence', () => {
   );
 });
 
+test('new invoice drafts default the broker legal name to Peterson Acquisitions', () => {
+  assert.equal(DEFAULT_BROKER_LEGAL_NAME, 'Peterson Acquisitions');
+  assert.equal(emptyInvoiceDraft().broker_legal_name, 'Peterson Acquisitions');
+});
+
 test('print view shows gross commission only and omits leftover template rows', () => {
   const html = buildInvoicePrintHtml({
     invoice_number: 'PACQ-2027-001',
@@ -53,7 +60,7 @@ test('print view shows gross commission only and omits leftover template rows', 
     bill_to_city_state_zip: 'Greenfield, IN 46140',
     bill_to_phone: '317-477-7545',
     bill_to_email: 'swebb@atatitle.com',
-    broker_legal_name: 'Peterson LAMPS HQ LLC dba Peterson Acquisitions',
+    broker_legal_name: 'Peterson Acquisitions',
     business_name: 'Woodstock Furniture',
     seller_legal_entity: 'WOODSTOCK FURNITURE LLC',
     buyer_legal_entity: 'WOODSTOCK HOLDINGS LLC',
